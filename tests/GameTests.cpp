@@ -16,7 +16,8 @@ using namespace core;
 //   salle 1          : x 8..13,  y 0..5
 //   salle 2 (boss)   : x 16..23, y 0..7, sortie en (19,3), boss en (20,3) sur 2x2 cases
 // Les colonnes 4..7 et 14..15 sont hors des salles (couloirs).
-static Dungeon MakeArena(const GridPos playerStart, const std::vector<EnemySpawn>& enemies) {
+static Dungeon MakeArena(const GridPos playerStart, const std::vector<EnemySpawn>& enemies,
+                         const std::vector<GridPos>& civilians = {}) {
     auto grid = Grid{26, 10};
     for (auto y = 0; y < 10; ++y) {
         for (auto x = 0; x < 26; ++x) {
@@ -25,13 +26,15 @@ static Dungeon MakeArena(const GridPos playerStart, const std::vector<EnemySpawn
     }
     grid.SetTile(GridPos{19, 3}, TileType::Stairs);   // sortie, comme dans un vrai étage
     return Dungeon{std::move(grid), {Room{0, 0, 4, 4}, Room{8, 0, 6, 6}, Room{16, 0, 8, 8}},
-                   playerStart, GridPos{19, 3}, GridPos{20, 3}, enemies};
+                   playerStart, GridPos{19, 3}, GridPos{20, 3}, enemies, civilians};
 }
 
-TEST_CASE("Une partie generee place le joueur, les ennemis et le boss", "[game]") {
+TEST_CASE("Une partie generee place le joueur, les ennemis, les civils et le boss", "[game]") {
     const auto game = Game{42, 60, 45};
     REQUIRE(game.GetPlayer().GetPosition() == game.GetDungeon().playerStart);
     REQUIRE(game.GetEnemies().size() == game.GetDungeon().enemySpawns.size());
+    REQUIRE(game.GetCivilians().size() == game.GetDungeon().civilianSpawns.size());
+    REQUIRE_FALSE(game.GetCivilians().empty());
     REQUIRE(game.GetBoss().has_value());
     REQUIRE(game.GetState() == GameState::Playing);
 }

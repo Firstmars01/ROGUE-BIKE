@@ -170,14 +170,31 @@ TEST_CASE("Le boss occupe un carre de 2x2 cases et frappe avec l'onde de choc", 
 
 // ----- Polymorphisme -----
 
-TEST_CASE("Joueur, ennemis et boss se manipulent ensemble via Entity", "[entities]") {
+TEST_CASE("Joueur, civil, ennemis et boss se manipulent ensemble via Entity", "[entities]") {
     auto entities = std::vector<std::unique_ptr<Entity>>{};
     entities.push_back(std::make_unique<Player>(GridPos{0, 0}));
     entities.push_back(std::make_unique<Enemy>(GridPos{1, 0}, EnemyKind::Heavy));
     entities.push_back(std::make_unique<Boss>(GridPos{2, 0}));
+    entities.push_back(std::make_unique<Civilian>(GridPos{3, 0}));
 
     // Appels virtuels : chaque classe dérivée répond avec son propre nom
     REQUIRE(entities[0]->GetName() == "Motard");
     REQUIRE(entities[1]->GetName() == "Voyou costaud");
     REQUIRE(entities[2]->GetName() == "Chef de gang");
+    REQUIRE(entities[3]->GetName() == "Joggeur");
+}
+
+// ----- Civil -----
+
+TEST_CASE("Un civil a 30 PV, se blesse et meurt", "[civilian]") {
+    auto civilian = Civilian{GridPos{4, 5}};
+    REQUIRE(civilian.GetPosition() == GridPos{4, 5});
+    REQUIRE(civilian.GetHealth() == 30);
+    REQUIRE(civilian.GetMaxHealth() == 30);
+
+    civilian.TakeDamage(25);
+    REQUIRE(civilian.GetHealth() == 5);
+    civilian.TakeDamage(25);
+    REQUIRE(civilian.GetHealth() == 0);
+    REQUIRE_FALSE(civilian.IsAlive());
 }

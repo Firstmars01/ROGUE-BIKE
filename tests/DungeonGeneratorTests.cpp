@@ -198,6 +198,37 @@ TEST_CASE("Les ennemis sont places dans les salles selon les regles", "[enemies]
     }
 }
 
+TEST_CASE("Le nombre de civils depend de la taille de la salle", "[civilians]") {
+    REQUIRE(DungeonGenerator::CivilianCountFor(Room{0, 0, 5, 5}) == 1);     // plus petite salle
+    REQUIRE(DungeonGenerator::CivilianCountFor(Room{0, 0, 10, 10}) == 3);   // plus grande salle
+    REQUIRE(DungeonGenerator::CivilianCountFor(Room{0, 0, 8, 8}) == 2);     // 64 cases : entre les deux
+}
+
+TEST_CASE("Les civils sont places dans les salles des ennemis selon les regles", "[civilians]") {
+    const auto seed = GENERATE(range(0u, 50u));
+    auto generator = DungeonGenerator{seed};
+    const auto dungeon = generator.Generate(60, 45);
+    const auto& civilians = dungeon.civilianSpawns;
+    const auto& rooms = dungeon.rooms;
+
+    // Nombre exact par salle d'ennemis (ni la salle de départ ni celle du boss)
+    for (auto i = std::size_t{1}; i + 1 < rooms.size(); ++i) {
+        const auto inRoom = std::ranges::count_if(civilians, [&rooms, i](const GridPos tile) { return rooms[i].Contains(tile); });
+        REQUIRE(inRoom == DungeonGenerator::CivilianCountFor(rooms[i]));
+    }
+
+    for (auto i = std::size_t{0}; i < civilians.size(); ++i) {
+        REQUIRE(dungeon.grid.GetTile(civilians[i]) == TileType::Floor);
+        REQUIRE_FALSE(rooms.front().Contains(civilians[i]));
+        REQUIRE_FALSE(rooms.back().Contains(civilians[i]));
+        // Jamais sur un ennemi ni sur un autre civil
+        REQUIRE(std::ranges::none_of(dungeon.enemySpawns, [&](const EnemySpawn& enemy) { return enemy.position == civilians[i]; }));
+        for (auto j = i + 1; j < civilians.size(); ++j) {
+            REQUIRE_FALSE(civilians[i] == civilians[j]);
+        }
+    }
+}
+
 TEST_CASE("Les deux types d'ennemis apparaissent, tires au hasard", "[enemies]") {
     auto fastCount = 0;
     auto heavyCount = 0;
@@ -266,5 +297,6 @@ TEST_CASE("Une meme graine produit le meme donjon", "[dungeon]") {
     REQUIRE(dungeonA.playerStart == dungeonB.playerStart);
     REQUIRE(dungeonA.stairs == dungeonB.stairs);
     REQUIRE(dungeonA.enemySpawns == dungeonB.enemySpawns);
+    REQUIRE(dungeonA.civilianSpawns == dungeonB.civilianSpawns);
     REQUIRE(dungeonA.bossPosition == dungeonB.bossPosition);
 }

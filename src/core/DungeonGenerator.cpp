@@ -86,9 +86,12 @@ namespace core {
         // Boss devant la sortie, du côté de la salle précédente
         const auto bossPosition = BossPositionFor(stairs, rooms[rooms.size() - 2].Center());
 
-        // Ennemis placés en dernier : la forme de l'étage ne dépend pas de leur tirage
+        // Ennemis puis civils placés en dernier : la forme de l'étage ne dépend pas de leur tirage,
+        // et les ennemis ne dépendent pas de celui des civils
         auto enemySpawns = PlaceEnemies(rooms);
-        return Dungeon{std::move(grid), rooms, playerStart, stairs, bossPosition, std::move(enemySpawns)};
+        auto civilianSpawns = PlaceCivilians(rooms, enemySpawns);
+        return Dungeon{std::move(grid), rooms, playerStart, stairs, bossPosition, std::move(enemySpawns),
+                       std::move(civilianSpawns)};
     }
 
     GridPos DungeonGenerator::BossPositionFor(const GridPos stairs, const GridPos comingFrom) noexcept {
@@ -102,10 +105,28 @@ namespace core {
     }
 
     int DungeonGenerator::EnemyCountFor(const Room& room) noexcept {
+        return CountForArea(room, minEnemiesPerRoom, maxEnemiesPerRoom);
+    }
+
+    int DungeonGenerator::CivilianCountFor(const Room& room) noexcept {
+        return CountForArea(room, minCiviliansPerRoom, maxCiviliansPerRoom);
+    }
+
+    int DungeonGenerator::CountForArea(const Room& room, const int minCount, const int maxCount) noexcept {
         constexpr auto minArea = minRoomSize * minRoomSize;
         constexpr auto maxArea = maxRoomSize * maxRoomSize;
         const auto area = std::clamp(room.GetWidth() * room.GetHeight(), minArea, maxArea);
-        return minEnemiesPerRoom + (area - minArea) * (maxEnemiesPerRoom - minEnemiesPerRoom) / (maxArea - minArea);
+        return minCount + (area - minArea) * (maxCount - minCount) / (maxArea - minArea);
+    }
+
+    std::vector<GridPos> DungeonGenerator::RoomTiles(const Room& room) {
+        auto tiles = std::vector<GridPos>{};
+        for (auto y = room.GetY(); y < room.GetY() + room.GetHeight(); ++y) {
+            for (auto x = room.GetX(); x < room.GetX() + room.GetWidth(); ++x) {
+                tiles.push_back(GridPos{x, y});
+            }
+        }
+        return tiles;
     }
 
     std::vector<EnemySpawn> DungeonGenerator::PlaceEnemies(const std::vector<Room>& rooms) {
@@ -113,13 +134,8 @@ namespace core {
         // Ni la salle de départ (première) ni la salle du boss (dernière)
         for (auto index = std::size_t{1}; index + 1 < rooms.size(); ++index) {
             const auto& room = rooms[index];
-            // Toutes les cases libres de la salle, mélangées, puis on garde les premières
-            auto candidates = std::vector<GridPos>{};
-            for (auto y = room.GetY(); y < room.GetY() + room.GetHeight(); ++y) {
-                for (auto x = room.GetX(); x < room.GetX() + room.GetWidth(); ++x) {
-                    candidates.push_back(GridPos{x, y});
-                }
-            }
+            // Toutes les cases de la salle, mélangées, puis on garde les premières
+            auto candidates = RoomTiles(room);
             std::ranges::shuffle(candidates, random);
             const auto count = std::min(static_cast<std::size_t>(EnemyCountFor(room)), candidates.size());
             positions.insert(positions.end(), candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(count));
@@ -130,6 +146,23 @@ namespace core {
             spawns.push_back(EnemySpawn{position, RandomInt(0, 1) == 0 ? EnemyKind::Fast : EnemyKind::Heavy});
         }
         return spawns;
+    }
+
+    std::vector<GridPos> DungeonGenerator::PlaceCivilians(const std::vector<Room>& rooms,
+                                                          const std::vector<EnemySpawn>& enemies) {
+        auto positions = std::vector<GridPos>{};
+        for (auto index = std::size_t{1}; index + 1 < rooms.size(); ++index) {
+            const auto& room = rooms[index];
+            // Cases de la salle sans ennemi, mélangées, puis on garde les premières
+            auto candidates = RoomTiles(room);
+            std::erase_if(candidates, [&enemies](const GridPos tile) {
+                return std::ranges::any_of(enemies, [tile](const EnemySpawn& enemy) { return enemy.position == tile; });
+            });
+            std::ranges::shuffle(candidates, random);
+            const auto count = std::min(static_cast<std::size_t>(CivilianCountFor(room)), candidates.size());
+            positions.insert(positions.end(), candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(count));
+        }
+        return positions;
     }
 
     int DungeonGenerator::RandomInt(const int min, const int max) {

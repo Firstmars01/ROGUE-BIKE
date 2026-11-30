@@ -79,6 +79,9 @@ export namespace core {
         // Renvoie les ennemis encore en vie
         const std::vector<std::unique_ptr<Enemy>>& GetEnemies() const noexcept;
 
+        // Renvoie les civils encore en vie
+        const std::vector<Civilian>& GetCivilians() const noexcept;
+
         // Renvoie le boss, ou std::nullopt s'il est mort
         const std::optional<Boss>& GetBoss() const noexcept;
 
@@ -139,6 +142,7 @@ export namespace core {
         Player player;
         std::vector<std::unique_ptr<Enemy>> enemies;   // Seul propriétaire des ennemis
         std::optional<Boss> boss;
+        std::vector<Civilian> civilians;
         GameState state{GameState::Playing};
         std::mt19937 random;
         std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface

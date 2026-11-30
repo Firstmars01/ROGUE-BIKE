@@ -61,6 +61,7 @@ export namespace core {
         GridPos stairs;           // Sortie (centre de la dernière salle, la salle du boss)
         GridPos bossPosition;     // Case en haut à gauche du boss, devant la sortie
         std::vector<EnemySpawn> enemySpawns;  // Ennemis (ni dans la salle de départ, ni dans celle du boss)
+        std::vector<GridPos> civilianSpawns;  // Civils (seulement dans les salles des ennemis, jamais sur leurs cases)
     };
 
     // Indique si pos appartient à l'une des salles
@@ -80,6 +81,8 @@ export namespace core {
         static constexpr int minEnemiesPerRoom{2};          // Ennemis dans la plus petite salle
         static constexpr int maxEnemiesPerRoom{5};          // Ennemis dans la plus grande salle
         static constexpr int bossRoomMinSize{8};            // Côté minimal de la salle du boss
+        static constexpr int minCiviliansPerRoom{1};        // Civils dans la plus petite salle d'ennemis
+        static constexpr int maxCiviliansPerRoom{3};        // Civils dans la plus grande salle d'ennemis
 
         // seed : graine du générateur aléatoire
         explicit DungeonGenerator(const std::uint32_t seed);
@@ -91,6 +94,10 @@ export namespace core {
         // Renvoie le nombre d'ennemis d'une salle : de minEnemiesPerRoom (5x5)
         // à maxEnemiesPerRoom (10x10), proportionnel à sa surface
         static int EnemyCountFor(const Room& room) noexcept;
+
+        // Renvoie le nombre de civils d'une salle d'ennemis : de minCiviliansPerRoom (5x5)
+        // à maxCiviliansPerRoom (10x10), proportionnel à sa surface
+        static int CivilianCountFor(const Room& room) noexcept;
 
         // Génère un étage width x height. Lève GameException si la carte est trop petite
         // ou si moins de deux salles ont pu être placées.
@@ -124,9 +131,19 @@ export namespace core {
         // Renvoie true si au moins un mur a été remplacé.
         static bool ThinDoubleWalls(Grid& grid, const std::vector<Room>& rooms);
 
+        // Renvoie un nombre de minCount (salle 5x5) à maxCount (salle 10x10), proportionnel à la surface de room
+        static int CountForArea(const Room& room, const int minCount, const int maxCount) noexcept;
+
+        // Renvoie les cases de room
+        static std::vector<GridPos> RoomTiles(const Room& room);
+
         // Choisit au hasard les ennemis : EnemyCountFor(salle) cases distinctes par salle,
         // sauf la première (départ) et la dernière (boss), puis un type au hasard pour chacun
         std::vector<EnemySpawn> PlaceEnemies(const std::vector<Room>& rooms);
+
+        // Choisit au hasard les civils : CivilianCountFor(salle) cases distinctes par salle d'ennemis
+        // (ni la première, ni la dernière), en dehors des cases des ennemis
+        std::vector<GridPos> PlaceCivilians(const std::vector<Room>& rooms, const std::vector<EnemySpawn>& enemies);
 
         // Indique si une des 8 cases voisines de pos est praticable
         static bool HasWalkableNeighbour(const Grid& grid, const GridPos pos);

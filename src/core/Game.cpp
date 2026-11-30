@@ -33,6 +33,9 @@ namespace core {
         for (const auto& spawn : this->dungeon.enemySpawns) {
             enemies.push_back(std::make_unique<Enemy>(spawn.position, spawn.kind));
         }
+        for (const auto& position : this->dungeon.civilianSpawns) {
+            civilians.emplace_back(position);
+        }
     }
 
     void Game::Update(const Seconds elapsed) {
@@ -100,6 +103,10 @@ namespace core {
 
     const std::vector<std::unique_ptr<Enemy>>& Game::GetEnemies() const noexcept {
         return enemies;
+    }
+
+    const std::vector<Civilian>& Game::GetCivilians() const noexcept {
+        return civilians;
     }
 
     const std::optional<Boss>& Game::GetBoss() const noexcept {

@@ -1,5 +1,5 @@
 // Module core.entities (interface) : entités du jeu.
-// Entity (abstraite) -> Player ; Entity -> Hostile (abstraite, attaque à compteur) -> Enemy, Boss.
+// Entity (abstraite) -> Player ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur) -> Enemy, Boss.
 // Implémentation : Entities.cpp
 module;
 import std;
@@ -99,6 +99,18 @@ export namespace core {
         std::array<Cooldown, 3> attackCooldowns{};
         Cooldown lock{};
         Cooldown moveCooldown{};
+    };
+
+    // Civil (joggeur) : n'attaque jamais, peut être blessé par le joueur comme par les adversaires
+    class Civilian final : public Entity {
+    public:
+        static constexpr int startHealth{30};
+
+        // Civil en position, avec startHealth PV
+        explicit Civilian(const GridPos position);
+
+        // Renvoie "Joggeur"
+        std::string GetName() const override;
     };
 
     // Adversaire immobile qui frappe sa zone à intervalle régulier une fois activé (classe abstraite)

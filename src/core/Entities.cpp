@@ -161,6 +161,14 @@ namespace core {
         return kind == EnemyKind::Fast ? "Voyou rapide" : "Voyou costaud";
     }
 
+    // ----- Civil -----
+
+    Civilian::Civilian(const GridPos position) : Entity{position, startHealth} {}
+
+    std::string Civilian::GetName() const {
+        return "Joggeur";
+    }
+
     // ----- Boss -----
 
     Boss::Boss(const GridPos topLeft) : Hostile{topLeft, startHealth, shockwave, preferredDistance} {}
