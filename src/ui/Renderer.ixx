@@ -18,6 +18,7 @@ export namespace ui {
         const core::Dungeon& dungeon;
         const core::Player& player;
         const std::vector<std::unique_ptr<core::Enemy>>& enemies;
+        const std::vector<core::Civilian>& civilians;
         const std::optional<core::Boss>& boss;              // Vide si le boss est mort
         const std::vector<core::GridPos>& reachableTiles;   // Zone de déplacement du joueur (bleu)
         const std::vector<core::GridPos>& attackTargets;    // Cases visables avec l'attaque choisie (orange)
@@ -47,7 +48,7 @@ export namespace ui {
         // immeubles (transparents s'ils cachent une entité ou la case visée) ou trottoirs (murs),
         // plaque d'égout (départ), métro (sortie), quadrillage, surcouches de la scène (déplacement,
         // visée, zones de frappe, survol), personnages (motard, grisé s'il est immobilisé ; voyous en trottinette
-        // ou en rollers ; boss cycliste sur ses 2x2 cases ; rouge quand ils clignotent après un coup),
+        // ou en rollers ; joggeurs civils ; boss cycliste sur ses 2x2 cases ; rouge quand ils clignotent après un coup),
         // barres de vie et compteurs de frappe, puis effets des attaques et chiffres de dégâts par-dessus.
         // Le joueur regarde vers la case visée, les adversaires vers le joueur.
         // À appeler entre Window::BeginFrame() et Window::EndFrame().

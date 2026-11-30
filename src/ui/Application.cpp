@@ -171,8 +171,9 @@ namespace ui {
         const auto attackArea = target ? game.AttackArea(*selectedAttack, *target) : noTiles;
         const auto dangerTiles = game.ImminentStrikeTiles(dangerWarning);
 
-        renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), game.GetEnemies(), game.GetBoss(),
-                                     reachableTiles, attackTargets, attackArea, dangerTiles, hoveredTile, effects});
+        renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), game.GetEnemies(), game.GetCivilians(),
+                                     game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
+                                     hoveredTile, effects});
         if (inStartMenu) {
             DrawStartMenu(playHovered);
             return;

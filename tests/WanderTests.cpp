@@ -1,5 +1,6 @@
 // Tests unitaires du module core.wander : cases où un civil peut avancer.
 #include <catch2/catch_all.hpp>
+#include <algorithm>
 #include <random>
 #include <vector>
 

@@ -1,7 +1,7 @@
 # Générateur des sprites pixel art isométriques de Rogue Bike (tuiles 32x16).
 # Produit des PNG transparents dans assets/sprites/ : sol (asphalte, pavés), trottoir,
 # plaque d'égout (départ), bouche de métro (arrivée), 3 variantes d'immeubles et les personnages
-# (motard, voyou en trottinette, voyou en rollers, boss cycliste), ainsi que les effets des attaques
+# (motard, voyou en trottinette, voyou en rollers, joggeur civil, boss cycliste), ainsi que les effets des attaques
 # (fichiers fx_*.png : impact, ondes, entaille, choc, cocktail, flamme, particules). Usage : python tools/GenerateSprites.py
 # Dépendance : Pillow (pip install pillow). Les PNG générés sont versionnés : ce script
 # ne sert qu'à les régénérer ou les modifier.
@@ -294,6 +294,30 @@ HEAVY_ENEMY = [
 ]
 HEAVY_COLORS = {"b": (40, 40, 48), "B": (200, 60, 60), "j": (120, 30, 40), "J": (80, 18, 26)}
 
+# Civil : joggeur en pleine course, bandeau, débardeur turquoise, short noir, baskets blanches
+CIVILIAN = [
+    "......kkkk......",
+    ".....kffffk.....",
+    ".....kbbbbk.....",
+    ".....kffefk.....",
+    ".....kffffk.....",
+    "......kffk......",
+    ".....kttttk.....",
+    "....kttttttk....",
+    "...kftTttTtfk...",
+    "..kf.kttttk.fk..",
+    "..k..kttttk..k..",
+    ".....kssssk.....",
+    ".....kss.ssk....",
+    "....kff..kffk...",
+    "...kff....kffk..",
+    "..kff......kfk..",
+    ".kgg........kgk.",
+    ".kkk........kkk.",
+]
+CIVILIAN_COLORS = {"b": (240, 240, 245), "t": (40, 190, 190), "T": (20, 130, 135), "s": (30, 30, 36),
+                   "g": (235, 235, 240)}
+
 SHADOW_COLOR = (0, 0, 0, 90)
 
 
@@ -457,6 +481,7 @@ def main():
     make_character("player.png", PLAYER, PLAYER_COLORS)
     make_character("enemy_fast.png", FAST_ENEMY, FAST_COLORS)
     make_character("enemy_heavy.png", HEAVY_ENEMY, HEAVY_COLORS)
+    make_character("civilian.png", CIVILIAN, CIVILIAN_COLORS)
     make_boss()
     make_building("building_brick.png", (150, 72, 56), "brick", 11)
     make_building("building_concrete.png", (142, 142, 138), "concrete", 12)

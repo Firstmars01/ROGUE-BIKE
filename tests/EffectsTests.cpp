@@ -1,6 +1,8 @@
 // Tests unitaires du module ui.effects : durées de vie, trajectoires, recettes des attaques,
 // chiffres de dégâts et clignotements (logique pure, sans raylib).
 #include <catch2/catch_all.hpp>
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 import core.grid;

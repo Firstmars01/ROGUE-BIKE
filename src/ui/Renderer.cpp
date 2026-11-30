@@ -6,6 +6,7 @@ import std;
 module ui.renderer;
 
 import core.attacks;
+import core.game;
 
 namespace ui {
 
@@ -96,6 +97,7 @@ namespace ui {
         TileSprite player;                      // Motard à pied
         TileSprite fastEnemy;                   // Voyou en trottinette
         TileSprite heavyEnemy;                  // Voyou en rollers
+        TileSprite civilian;                    // Joggeur
         TileSprite boss;                        // Cycliste
         std::array<TileSprite, effectSpriteCount> effects;   // Effets des attaques (ordre de EffectSprite)
 
@@ -112,6 +114,7 @@ namespace ui {
               player{directory / "player.png"},
               fastEnemy{directory / "enemy_fast.png"},
               heavyEnemy{directory / "enemy_heavy.png"},
+              civilian{directory / "civilian.png"},
               boss{directory / "boss.png"},
               effects{LoadSprites(directory, effectFiles, std::make_index_sequence<effectSpriteCount>{})} {}
 
@@ -138,6 +141,7 @@ namespace ui {
         constexpr HealthBarStyle playerBar{{70, 200, 90, 255}, 20.0f};
         constexpr HealthBarStyle enemyBar{{220, 50, 50, 255}, 20.0f};
         constexpr HealthBarStyle bossBar{{220, 50, 50, 255}, 40.0f};
+        constexpr HealthBarStyle civilianBar{{90, 200, 230, 255}, 16.0f};
 
         // Le joueur immobilisé après une attaque est grisé
         constexpr Color lockedTint{120, 120, 130, 255};
@@ -148,6 +152,20 @@ namespace ui {
         constexpr int damageFontSize{10};
         constexpr Color enemyDamageColor{255, 220, 60, 255};
         constexpr Color playerDamageColor{255, 70, 60, 255};
+        constexpr Color civilianDamageColor{150, 220, 255, 255};
+
+        // Renvoie la couleur du chiffre de dégâts selon l'entité touchée
+        Color DamageColorFor(const core::HitTarget target) {
+            switch (target) {
+                case core::HitTarget::Player:
+                    return playerDamageColor;
+                case core::HitTarget::Civilian:
+                    return civilianDamageColor;
+                case core::HitTarget::Hostile:
+                    break;
+            }
+            return enemyDamageColor;
+        }
         // Décalage des pieds sous le centre de la case (le personnage paraît posé sur le sol)
         constexpr float footOffset{4.0f};
 
@@ -303,12 +321,15 @@ namespace ui {
             return false;
         }
 
-        // Renvoie les cases qu'aucun immeuble ne doit cacher : joueur, ennemis, boss, case sous la souris
+        // Renvoie les cases qu'aucun immeuble ne doit cacher : joueur, ennemis, civils, boss, case sous la souris
         std::vector<core::GridPos> ImportantTiles(const SceneView& scene) {
             auto tiles = scene.boss ? scene.boss->OccupiedTiles() : std::vector<core::GridPos>{};
             tiles.push_back(scene.player.GetPosition());
             for (const auto& enemy : scene.enemies) {
                 tiles.push_back(enemy->GetPosition());
+            }
+            for (const auto& civilian : scene.civilians) {
+                tiles.push_back(civilian.GetPosition());
             }
             if (scene.hoveredTile) {
                 tiles.push_back(*scene.hoveredTile);
@@ -427,6 +448,12 @@ namespace ui {
                                       enemyBar, CountdownOf(*enemy));
                     }
                 }
+                for (const auto& civilian : scene.civilians) {
+                    if (civilian.GetPosition() == pos) {
+                        DrawCharacter(center, civilian, sprites->civilian, playerScreenX < center.x,
+                                      TintAt(scene.effects, pos, WHITE), civilianBar);
+                    }
+                }
                 // Boss après sa dernière case, centré sur son carré (milieu de la première et de la dernière case)
                 if (scene.boss && pos == scene.boss->OccupiedTiles().back()) {
                     const auto first = GridToScreen(scene.boss->GetPosition(), origin);
@@ -448,7 +475,7 @@ namespace ui {
         }
         for (const auto& text : effects.GetDamageTexts()) {
             if (HasStarted(text.time)) {
-                const auto color = text.target == core::HitTarget::Player ? playerDamageColor : enemyDamageColor;
+                const auto color = DamageColorFor(text.target);
                 DrawShadowedText(std::format("-{}", text.amount), ScreenPos{text.start.x, text.start.y - RiseOf(text)},
                                  damageFontSize, WithOpacity(color, 1.0f - Progress(text.time)));
             }

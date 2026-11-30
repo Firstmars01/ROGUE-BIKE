@@ -14,8 +14,8 @@ namespace ui {
         constexpr Rgba statColor{245, 245, 245, 255};
         constexpr int deathHeadingFontSize{90};
         constexpr int statFontSize{32};
-        constexpr int deathHeadingTop{230};
-        constexpr int statsTop{400};
+        constexpr int deathHeadingTop{200};
+        constexpr int statsTop{360};
         constexpr int statLineHeight{50};
 
         // Boutons : centrés sous les statistiques, avec la touche qui fait le même choix (ordre de DeathChoice)
@@ -43,6 +43,7 @@ namespace ui {
     std::vector<std::string> StatLines(const core::GameStats& stats) {
         return {
             std::format("Ennemis tues : {}", stats.enemiesKilled),
+            std::format("Civils tues : {}", stats.civiliansKilled),
             std::format("Degats infliges : {}", stats.damageDealt),
             std::format("Degats recus : {}", stats.damageTaken),
             std::format("Temps survecu : {}", FormatDuration(stats.survivalTime)),

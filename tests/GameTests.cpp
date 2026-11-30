@@ -1,6 +1,8 @@
 // Tests unitaires du module core.game : activation des adversaires, frappes, murs, attaques du joueur,
 // retrait des morts, combat, immobilisation, fin de partie, frappes transmises à l'interface et statistiques.
 #include <catch2/catch_all.hpp>
+#include <algorithm>
+#include <cstdlib>
 #include <vector>
 
 import core.grid;

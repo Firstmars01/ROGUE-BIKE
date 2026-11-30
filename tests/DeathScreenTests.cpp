@@ -20,9 +20,10 @@ TEST_CASE("FormatDuration affiche les secondes, puis les minutes", "[deathScreen
 }
 
 TEST_CASE("StatLines affiche toutes les statistiques", "[deathScreen]") {
-    const auto lines = StatLines(GameStats{3, 150, 100, Seconds{83.0f}, false, 0});
+    const auto lines = StatLines(GameStats{3, 150, 100, Seconds{83.0f}, false, 2});
     REQUIRE(lines == std::vector<std::string>{
         "Ennemis tues : 3",
+        "Civils tues : 2",
         "Degats infliges : 150",
         "Degats recus : 100",
         "Temps survecu : 1 min 23 s",
