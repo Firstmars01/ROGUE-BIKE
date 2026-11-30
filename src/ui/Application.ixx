@@ -11,6 +11,7 @@ import core.game;
 import ui.window;
 import ui.renderer;
 import ui.effects;
+import ui.deathScreen;
 
 export namespace ui {
 
@@ -21,13 +22,28 @@ export namespace ui {
         // Lève std::runtime_error si la fenêtre ou un sprite ne peut pas être chargé.
         Application();
 
-        // Boucle principale jusqu'à la fermeture de la fenêtre : entrées, partie, effets des frappes, dessin
+        // Boucle principale jusqu'à la fermeture de la fenêtre ou au choix Quitter : entrées, partie,
+        // effets des frappes, dessin
         void Run();
 
     private:
-        // Clavier et souris : zoom (molette), choix d'une attaque (1/2/3 ou boutons), visée et attaque
-        // (clic gauche), annulation (clic droit), déplacement (clic gauche sans attaque choisie), nouvelle partie (R)
+        // Clavier et souris : écran de mort s'il est affiché, sinon zoom (molette), choix d'une attaque
+        // (1/2/3 ou boutons), visée et attaque (clic gauche), annulation (clic droit), déplacement
+        // (clic gauche sans attaque choisie), nouveau quartier (R)
         void HandleInput();
+
+        // Écran de mort : bouton sous la souris ; Rejouer (clic ou Entrée), Nouveau quartier (clic ou R),
+        // Quitter (clic ; Échap ferme déjà la fenêtre)
+        void HandleDeathScreenInput();
+
+        // Applique le choix de l'écran de mort
+        void Apply(const DeathChoice choice);
+
+        // Lance une partie sur le quartier newSeed : nouvelle partie, effets, visée et écran de mort remis à zéro
+        void StartGame(const std::uint32_t newSeed);
+
+        // Indique si l'écran de mort est affiché (1 s après la mort)
+        bool IsDeathScreenShown() const noexcept;
 
         // Choisit l'attaque index, ou la désélectionne si elle l'était déjà
         void ToggleAttack(const std::size_t index);
@@ -56,6 +72,8 @@ export namespace ui {
         std::optional<std::size_t> hoveredButton;        // Bouton d'attaque sous la souris
         std::optional<std::size_t> selectedAttack;       // Attaque en cours de visée
         core::Seconds timeSinceDeath{0.0f};              // Temps écoulé depuis la mort du joueur
+        std::optional<DeathChoice> hoveredDeathButton;   // Bouton de l'écran de mort sous la souris
+        bool quitRequested{false};                       // Choix Quitter de l'écran de mort
     };
 
 }

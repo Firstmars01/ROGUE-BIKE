@@ -8,7 +8,6 @@ module ui.application;
 import core.config;
 import core.entities;
 import ui.hud;
-import ui.deathScreen;
 
 namespace ui {
 
@@ -30,7 +29,7 @@ namespace ui {
           effects{renderer.GetOrigin(), core::dungeonSeed} {}
 
     void Application::Run() {
-        while (!window.ShouldClose()) {
+        while (!window.ShouldClose() && !quitRequested) {
             HandleInput();
             Update(core::Seconds{GetFrameTime()});
             window.BeginFrame();
@@ -40,6 +39,11 @@ namespace ui {
     }
 
     void Application::HandleInput() {
+        if (IsDeathScreenShown()) {
+            HandleDeathScreenInput();
+            return;
+        }
+
         // Ce qui est sous la souris : un bouton d'attaque, sinon une case praticable
         const auto mouse = window.MousePosition();
         hoveredButton = AttackButtonAt(mouse);
@@ -74,12 +78,46 @@ namespace ui {
             }
         }
         if (IsKeyPressed(KEY_R)) {
-            ++seed;
-            game = core::Game{seed, core::mapWidth, core::mapHeight};
-            effects.Clear();
-            selectedAttack.reset();
-            timeSinceDeath = core::Seconds{0.0f};
+            StartGame(seed + 1);
         }
+    }
+
+    void Application::HandleDeathScreenInput() {
+        hoveredDeathButton = DeathButtonAt(window.MousePosition());
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && hoveredDeathButton) {
+            Apply(*hoveredDeathButton);
+        } else if (IsKeyPressed(KEY_ENTER)) {
+            Apply(DeathChoice::Replay);
+        } else if (IsKeyPressed(KEY_R)) {
+            Apply(DeathChoice::NewDistrict);
+        }
+    }
+
+    void Application::Apply(const DeathChoice choice) {
+        switch (choice) {
+            case DeathChoice::Replay:
+                StartGame(seed);
+                break;
+            case DeathChoice::NewDistrict:
+                StartGame(seed + 1);
+                break;
+            case DeathChoice::Quit:
+                quitRequested = true;
+                break;
+        }
+    }
+
+    void Application::StartGame(const std::uint32_t newSeed) {
+        seed = newSeed;
+        game = core::Game{seed, core::mapWidth, core::mapHeight};
+        effects.Clear();
+        selectedAttack.reset();
+        hoveredDeathButton.reset();
+        timeSinceDeath = core::Seconds{0.0f};
+    }
+
+    bool Application::IsDeathScreenShown() const noexcept {
+        return timeSinceDeath >= deathScreenDelay;
     }
 
     void Application::Update(const core::Seconds elapsed) {
@@ -129,8 +167,8 @@ namespace ui {
                                       "   |   Echap : quitter", seed, renderer.GetZoom());
         DrawText(help.c_str(), helpMargin, helpMargin, helpFontSize, RAYWHITE);
 
-        if (timeSinceDeath >= deathScreenDelay) {
-            DrawDeathScreen(game.GetStats());
+        if (IsDeathScreenShown()) {
+            DrawDeathScreen(game.GetStats(), hoveredDeathButton);
         }
     }
 

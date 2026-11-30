@@ -1,5 +1,5 @@
 // Module ui.deathScreen (interface) : écran de mort affiché par-dessus la carte figée
-// (voile rouge, titre, statistiques de la partie). raylib reste cachée dans DeathScreen.cpp.
+// (voile rouge, titre, statistiques de la partie, boutons Rejouer / Nouveau quartier / Quitter). raylib reste cachée dans DeathScreen.cpp.
 // Implémentation : DeathScreen.cpp
 module;
 import std;
@@ -8,11 +8,19 @@ export module ui.deathScreen;
 
 import core.attacks;
 import core.game;
+import ui.isoMath;
 
 export namespace ui {
 
     // Délai entre la mort du joueur et l'apparition de l'écran (pour voir le dernier coup)
     inline constexpr core::Seconds deathScreenDelay{1.0f};
+
+    // Choix proposés par l'écran de mort (dans l'ordre des boutons)
+    enum class DeathChoice {
+        Replay,        // Rejouer le même quartier (même graine)
+        NewDistrict,   // Jouer le quartier suivant (graine + 1)
+        Quit           // Quitter le jeu
+    };
 
     // Renvoie une durée lisible : "42 s", ou "1 min 05 s" à partir d'une minute (durée négative = 0 s)
     std::string FormatDuration(const core::Seconds duration);
@@ -20,7 +28,11 @@ export namespace ui {
     // Renvoie les lignes de statistiques affichées sous le titre (sans accents : police raylib)
     std::vector<std::string> StatLines(const core::GameStats& stats);
 
-    // Dessine l'écran de mort sur tout le canevas : voile rouge semi-transparent, titre et statistiques
-    void DrawDeathScreen(const core::GameStats& stats);
+    // Dessine l'écran de mort sur tout le canevas : voile rouge semi-transparent, titre, statistiques
+    // et boutons (hovered : bouton sous la souris, mis en évidence)
+    void DrawDeathScreen(const core::GameStats& stats, const std::optional<DeathChoice> hovered);
+
+    // Renvoie le choix du bouton sous le point screen (coordonnées du canevas), ou std::nullopt
+    std::optional<DeathChoice> DeathButtonAt(const ScreenPos screen);
 
 }

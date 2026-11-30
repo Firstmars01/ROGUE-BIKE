@@ -39,6 +39,7 @@ Le joueur, un motard, parcourt des quartiers générés procéduralement (places
 │   ├── ui/                 # Bibliothèque rogueUi : affichage et entrées (seule partie qui utilise raylib)
 │   │   ├── IsoMath.ixx                       # ui.isoMath : projection grille <-> écran, caméra (constexpr)
 │   │   ├── Effects.ixx / Effects.cpp         # ui.effects : effets des attaques (logique pure, sans raylib)
+│   │   ├── DeathScreen.ixx / DeathScreen.cpp # ui.deathScreen : écran de mort (statistiques, boutons)
 │   │   ├── Window.ixx / Window.cpp           # ui.window : fenêtre RAII + canevas virtuel 1920x1080
 │   │   ├── Renderer.ixx / Renderer.cpp       # ui.renderer : sprites (RAII), ordre du peintre, repères, surcouches
 │   │   ├── Hud.ixx / Hud.cpp                 # ui.hud : barre des attaques (boutons, cooldowns)
@@ -53,6 +54,7 @@ Le joueur, un motard, parcourt des quartiers générés procéduralement (places
     ├── DungeonGeneratorTests.cpp
     ├── IsoMathTests.cpp
     ├── EffectsTests.cpp
+    ├── DeathScreenTests.cpp
     └── GameTests.cpp
 ```
 
@@ -100,6 +102,9 @@ python tools/GenerateSprites.py
 | Clic droit | Annule l'attaque choisie |
 | Molette | Zoom par paliers x1 à x4 (x1 : vue fixe de toute la carte ; à partir de x2 : caméra centrée sur le joueur) |
 | `R` | Génère le quartier suivant (graine + 1) et replace tout le monde |
+| Écran de mort : `Entrée` ou bouton « Rejouer » | Relance le même quartier (même graine) |
+| Écran de mort : `R` ou bouton « Nouveau quartier » | Lance le quartier suivant (graine + 1) |
+| Écran de mort : bouton « Quitter » | Quitte le jeu |
 | `Échap` ou la croix | Quitte le jeu |
 
 ### Affichage
@@ -148,7 +153,7 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 - Joueur : chaque attaque a son propre cooldown ; après une attaque, il est immobilisé (colonne Immobilisation). En combat, deux déplacements sont espacés d'au moins 0,6 s.
 - Ennemis et boss (`Hostile`) : immobiles, leur compteur démarre quand le joueur entre dans leur salle (ou quand il les touche de loin) ; à 0, ils frappent leur zone puis le compteur repart.
 - Après chaque frappe, l'adversaire saute sur une case de sol libre de sa salle, à 3 cases au plus (jamais sur le joueur, un autre adversaire ou la sortie), en visant une distance au joueur qui lui permet de le toucher : 1 case pour le rapide, 2 pour le costaud, 3 pour le boss (qui saute avec ses 4 cases). Parmi les meilleures cases, le choix est tiré au hasard (reproductible avec la même graine).
-- `core::Game::Update(dt)` fait avancer la partie à chaque image (temps réel) : minuteries, activation, frappes, retrait des morts (`std::erase_if`), fin de partie (`GameState::GameOver`, sans écran pour l'instant).
+- `core::Game::Update(dt)` fait avancer la partie à chaque image (temps réel) : minuteries, activation, frappes, retrait des morts (`std::erase_if`), fin de partie (`GameState::GameOver`, voir « Écran de mort »).
 - Affichage du combat :
   - barre d'attaques en bas : nom, touche, dégâts ou temps restant, voile gris qui descend avec le cooldown, attaque choisie encadrée en jaune ;
   - attaque choisie : cases visables en orange, zone touchée sous la souris en rouge vif (même règle que l'attaque réelle) ;
@@ -174,9 +179,15 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 - Sprites `fx_*.png` générés par `tools/GenerateSprites.py`. Particules : trajectoire calculée (`départ + vitesse × t + gravité × t² / 2`), taille et opacité selon l'avancement ; fonctions `constexpr` testées sans raylib.
 - Les effets sont purement visuels : les dégâts sont appliqués par `core` au moment de la frappe.
 
+### Écran de mort (modules `core.game` et `ui.deathScreen`)
+
+- `core::Game` tient des statistiques (`GameStats`, via `GetStats()`) : ennemis tués, dégâts réellement infligés et reçus (un ennemi à 10 PV touché par le cocktail ne compte que 10), temps survécu (arrêté à la mort), chef de gang vaincu ou non.
+- 1 s après la mort (pour voir le dernier coup), un voile rouge semi-transparent couvre la carte figée, avec le titre « VOUS ETES MORT », les statistiques et 3 boutons : « Rejouer », « Nouveau quartier », « Quitter ». Le bouton sous la souris est encadré en jaune.
+- Pendant l'écran de mort, seules ses commandes sont actives. Une nouvelle partie remet à zéro la partie, les statistiques, les effets, la visée et l'écran.
+
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `GameTests` vérifie les statistiques.
 
 ## Conventions de code
 
