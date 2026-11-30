@@ -15,6 +15,7 @@ namespace ui {
         constexpr Color backgroundColor{24, 20, 28, 255};
         constexpr int helpFontSize{20};
         constexpr int helpMargin{20};
+        constexpr int helpLineHeight{26};
         // Durée pendant laquelle la zone d'une frappe ennemie est annoncée en rouge
         constexpr core::Seconds dangerWarning{1.0f};
         // Touches de choix des attaques (raylib nomme les touches selon leur position, pas leur symbole)
@@ -25,8 +26,11 @@ namespace ui {
         : window{core::windowWidth, core::windowHeight, core::windowTitle, core::targetFps},
           seed{core::dungeonSeed},
           game{core::dungeonSeed, core::mapWidth, core::mapHeight},
+          preloader{core::mapWidth, core::mapHeight},
           renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()},
-          effects{renderer.GetOrigin(), core::dungeonSeed} {}
+          effects{renderer.GetOrigin(), core::dungeonSeed} {
+        preloader.Prepare(seed + 1);
+    }
 
     void Application::Run() {
         while (!window.ShouldClose() && !quitRequested) {
@@ -120,7 +124,8 @@ namespace ui {
 
     void Application::StartGame(const std::uint32_t newSeed) {
         seed = newSeed;
-        game = core::Game{seed, core::mapWidth, core::mapHeight};
+        game = core::Game{preloader.Take(seed), seed};
+        preloader.Prepare(seed + 1);
         effects.Clear();
         selectedAttack.reset();
         hoveredDeathButton.reset();
@@ -185,6 +190,9 @@ namespace ui {
                                       "   |   1-2-3 : choisir une attaque   |   Clic droit : annuler   |   R : nouveau donjon"
                                       "   |   Echap : quitter", seed, renderer.GetZoom());
         DrawText(help.c_str(), helpMargin, helpMargin, helpFontSize, RAYWHITE);
+        // Quartier suivant préparé par le thread de core::DungeonPreloader
+        const auto next = std::format("Quartier suivant : {}", preloader.IsReady(seed + 1) ? "pret" : "en preparation");
+        DrawText(next.c_str(), helpMargin, helpMargin + helpLineHeight, helpFontSize, LIGHTGRAY);
 
         if (IsDeathScreenShown()) {
             DrawDeathScreen(game.GetStats(), hoveredDeathButton);

@@ -8,6 +8,7 @@ export module ui.application;
 import core.grid;
 import core.attacks;
 import core.game;
+import core.dungeonPreloader;
 import ui.window;
 import ui.renderer;
 import ui.effects;
@@ -43,7 +44,8 @@ export namespace ui {
         // Applique le choix de l'écran de mort
         void Apply(const DeathChoice choice);
 
-        // Lance une partie sur le quartier newSeed : nouvelle partie, effets, visée et écran de mort remis à zéro
+        // Lance une partie sur le quartier newSeed (préparé en arrière-plan s'il s'agit du suivant) :
+        // nouvelle partie, effets, visée et écran de mort remis à zéro, puis préparation du quartier newSeed + 1
         void StartGame(const std::uint32_t newSeed);
 
         // Indique si l'écran de mort est affiché (1 s après la mort)
@@ -71,6 +73,7 @@ export namespace ui {
         Window window;
         std::uint32_t seed;
         core::Game game;
+        core::DungeonPreloader preloader;                 // Thread qui prépare le quartier suivant
         Renderer renderer;
         Effects effects;                                  // Créé après le renderer (a besoin de son origine)
         std::optional<core::GridPos> hoveredTile;        // Case praticable sous la souris
