@@ -406,7 +406,8 @@ TEST_CASE("Un civil avance d'une case libre de sa salle a chaque pas", "[civilia
     const auto& room = game.GetDungeon().rooms[1];
     auto previous = game.GetCivilians()[0].GetPosition();
     for (auto step = 0; step < 20; ++step) {
-        game.Update(Civilian::moveDelay);
+        game.Update(Civilian::moveDelay);   // demande de pas envoyée au thread
+        game.SyncCivilianSteps();           // réponse attendue puis appliquée
         const auto current = game.GetCivilians()[0].GetPosition();
         REQUIRE(std::abs(current.x - previous.x) + std::abs(current.y - previous.y) == 1);
         REQUIRE(room.Contains(current));

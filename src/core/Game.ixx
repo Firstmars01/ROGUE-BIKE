@@ -10,6 +10,7 @@ import core.grid;
 import core.attacks;
 import core.entities;
 import core.dungeonGenerator;
+import core.wanderWorker;
 
 export namespace core {
 
@@ -122,6 +123,10 @@ export namespace core {
         // Renvoie les cases que des adversaires actifs frapperont dans moins de warning
         std::vector<GridPos> ImminentStrikeTiles(const Seconds warning) const;
 
+        // Attend que le thread des civils ait répondu à toutes les demandes, puis applique les pas
+        // (utile pour les tests : en jeu, les pas sont appliqués à l'image suivante)
+        void SyncCivilianSteps();
+
         // Renvoie les frappes survenues depuis le dernier appel et vide la liste
         // (à appeler à chaque image pour que la liste ne grossisse pas)
         std::vector<StrikeEvent> TakeStrikeEvents();
@@ -140,8 +145,13 @@ export namespace core {
         // et le fait sauter
         void UpdateHostile(Hostile& hostile, const Seconds elapsed);
 
-        // Fait avancer le délai de chaque civil ; ceux qui sont prêts avancent d'une case libre de leur salle
+        // Applique les pas calculés par le thread, puis fait avancer le délai de chaque civil :
+        // ceux qui sont prêts envoient une demande de pas au thread
         void UpdateCivilians(const Seconds elapsed);
+
+        // Applique les réponses du thread. La partie a pu changer pendant le calcul : un pas n'est appliqué
+        // que si le civil est toujours là et que la case choisie est encore libre.
+        void ApplyCivilianSteps();
 
         // Retire damage PV aux civils dont la case est dans area et ajoute un Hit par civil touché à hits.
         // Renvoie le nombre de civils tués par cette frappe.
@@ -170,6 +180,8 @@ export namespace core {
         std::mt19937 random;
         std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface
         GameStats stats;
+        std::vector<GridPos> pendingSteps;                // Cases des civils qui attendent une réponse du thread
+        std::unique_ptr<WanderWorker> wanderWorker;       // Thread des pas des civils (unique_ptr : Game reste déplaçable)
     };
 
 }

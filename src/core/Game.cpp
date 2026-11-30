@@ -30,7 +30,8 @@ namespace core {
         : dungeon{std::move(dungeon)},
           player{this->dungeon.playerStart},
           boss{Boss{this->dungeon.bossPosition}},
-          random{seed} {
+          random{seed},
+          wanderWorker{std::make_unique<WanderWorker>(this->dungeon.grid, seed)} {
         for (const auto& spawn : this->dungeon.enemySpawns) {
             enemies.push_back(std::make_unique<Enemy>(spawn.position, spawn.kind));
         }
@@ -258,18 +259,41 @@ namespace core {
     }
 
     void Game::UpdateCivilians(const Seconds elapsed) {
+        ApplyCivilianSteps();
         for (auto& civilian : civilians) {
             civilian.Update(elapsed);
-            if (!civilian.IsReadyToMove() || !civilian.IsAlive()) {
+            const auto from = civilian.GetPosition();
+            if (!civilian.IsReadyToMove() || !civilian.IsAlive() || Contains(pendingSteps, from)) {
                 continue;
             }
-            // Un pas vers une case libre de sa salle (reste sur place s'il est bloqué)
-            if (const auto room = RoomOf(civilian.GetPosition())) {
-                civilian.SetPosition(ChooseWanderStep(dungeon.grid, dungeon.rooms[*room], civilian.GetPosition(),
-                                                      TilesTakenAround(civilian), random));
+            // Demande de pas au thread (copie des données utiles : rien n'est partagé)
+            if (const auto room = RoomOf(from)) {
+                wanderWorker->Submit(WanderRequest{from, dungeon.rooms[*room], TilesTakenAround(civilian)});
+                pendingSteps.push_back(from);
             }
             civilian.RestartMove();
         }
+    }
+
+    void Game::ApplyCivilianSteps() {
+        for (const auto& result : wanderWorker->TakeResults()) {
+            std::erase(pendingSteps, result.from);
+            const auto civilian = std::ranges::find_if(civilians, [&result](const Civilian& candidate) {
+                return candidate.GetPosition() == result.from;
+            });
+            const auto room = RoomOf(result.from);
+            if (civilian == civilians.end() || !civilian->IsAlive() || !room || result.to == result.from) {
+                continue;
+            }
+            if (Contains(WanderOptions(dungeon.grid, dungeon.rooms[*room], result.from, TilesTakenAround(*civilian)), result.to)) {
+                civilian->SetPosition(result.to);
+            }
+        }
+    }
+
+    void Game::SyncCivilianSteps() {
+        wanderWorker->WaitUntilIdle();
+        ApplyCivilianSteps();
     }
 
     int Game::StrikeCivilians(const std::vector<GridPos>& area, const int damage, std::vector<Hit>& hits) {
@@ -369,6 +393,10 @@ namespace core {
         stats.civiliansKilled += static_cast<int>(std::erase_if(civilians, [](const Civilian& civilian) {
             return !civilian.IsAlive();
         }));
+        // Une demande en attente pour un civil mort n'a plus de propriétaire
+        std::erase_if(pendingSteps, [this](const GridPos from) {
+            return std::ranges::none_of(civilians, [from](const Civilian& civilian) { return civilian.GetPosition() == from; });
+        });
         if (boss && !boss->IsAlive()) {
             boss.reset();
             stats.bossDefeated = true;
