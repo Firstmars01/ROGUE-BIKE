@@ -1,5 +1,5 @@
 // Tests unitaires du module core.game : activation des adversaires, frappes, murs, attaques du joueur,
-// retrait des morts, combat, immobilisation, fin de partie et frappes transmises à l'interface.
+// retrait des morts, combat, immobilisation, fin de partie, frappes transmises à l'interface et statistiques.
 #include <catch2/catch_all.hpp>
 #include <vector>
 
@@ -344,4 +344,52 @@ TEST_CASE("La frappe d'un adversaire est transmise, qu'elle touche le joueur ou 
         REQUIRE_FALSE(events[0].area.empty());
         REQUIRE(events[0].hits.empty());
     }
+}
+
+TEST_CASE("Une nouvelle partie a des statistiques a zero", "[stats]") {
+    const auto game = Game{MakeArena(GridPos{1, 1}, {}), 1};
+    const auto& stats = game.GetStats();
+    REQUIRE(stats.enemiesKilled == 0);
+    REQUIRE(stats.damageDealt == 0);
+    REQUIRE(stats.damageTaken == 0);
+    REQUIRE(stats.survivalTime == Seconds{0.0f});
+    REQUIRE_FALSE(stats.bossDefeated);
+}
+
+TEST_CASE("Les degats infliges comptent les PV reellement retires et les ennemis tues", "[stats]") {
+    auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 1};
+    for (auto strike = 0; strike < 3; ++strike) {    // 3 coups de casque : 75 PV exactement
+        REQUIRE(game.TryAttack(0, GridPos{11, 2}));
+        game.Update(helmetStrike.cooldown);
+    }
+    REQUIRE(game.GetStats().damageDealt == 75);
+    REQUIRE(game.GetStats().enemiesKilled == 1);
+    REQUIRE_FALSE(game.GetStats().bossDefeated);
+}
+
+TEST_CASE("Le klaxon sur le boss ne compte qu'une fois ses degats", "[stats]") {
+    auto game = Game{MakeArena(GridPos{18, 3}, {}), 1};
+    REQUIRE(game.TryAttack(1, GridPos{18, 3}));
+    REQUIRE(game.GetStats().damageDealt == 20);
+}
+
+TEST_CASE("Les degats recus et le temps de survie s'arretent a la mort", "[stats]") {
+    auto game = Game{MakeArena(GridPos{18, 3}, {}), 1};
+    game.Update(Seconds{0.0f});
+    for (auto strike = 0; strike < 3; ++strike) {   // 3 ondes de choc : 120 dégâts pour 100 PV
+        game.Update(shockwave.cooldown);
+    }
+    REQUIRE(game.GetState() == GameState::GameOver);
+    REQUIRE(game.GetStats().damageTaken == 100);
+    REQUIRE(game.GetStats().survivalTime == shockwave.cooldown * 3.0f);
+
+    game.Update(Seconds{10.0f});                    // partie finie : plus rien ne change
+    REQUIRE(game.GetStats().survivalTime == shockwave.cooldown * 3.0f);
+}
+
+TEST_CASE("Une duree negative ne fait pas reculer le temps de survie", "[stats]") {
+    auto game = Game{MakeArena(GridPos{1, 1}, {}), 1};
+    game.Update(Seconds{1.0f});
+    game.Update(Seconds{-5.0f});
+    REQUIRE(game.GetStats().survivalTime == Seconds{1.0f});
 }

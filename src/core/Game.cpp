@@ -39,6 +39,7 @@ namespace core {
         if (state != GameState::Playing) {
             return;
         }
+        stats.survivalTime += std::max(elapsed, Seconds{0.0f});
         player.Update(elapsed);
         ActivateHostilesInPlayerRoom();
         for (auto& enemy : enemies) {
@@ -68,9 +69,12 @@ namespace core {
         // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
         const auto& attack = Player::attacks[attackIndex];
         auto event = StrikeEvent{attack, true, player.GetPosition(), target, area, {}};
-        const auto strike = [&area, &attack, &event](Hostile& hostile) {
+        const auto strike = [this, &area, &attack, &event](Hostile& hostile) {
             if (IsHit(hostile, area)) {
+                // PV réellement retirés (un adversaire presque mort perd moins que les dégâts de l'attaque)
+                const auto healthBefore = hostile.GetHealth();
                 hostile.TakeDamage(attack.damage);
+                stats.damageDealt += healthBefore - hostile.GetHealth();
                 hostile.Activate();
                 event.hits.push_back(Hit{hostile.GetPosition(), attack.damage});
             }
@@ -104,6 +108,10 @@ namespace core {
 
     GameState Game::GetState() const noexcept {
         return state;
+    }
+
+    const GameStats& Game::GetStats() const noexcept {
+        return stats;
     }
 
     bool Game::IsInCombat() const {
@@ -223,7 +231,9 @@ namespace core {
         const auto origin = hostile.GetPosition();
         auto event = StrikeEvent{attack, false, origin, origin, StrikeArea(hostile), {}};
         if (Contains(event.area, player.GetPosition())) {
+            const auto healthBefore = player.GetHealth();
             player.TakeDamage(attack.damage);
+            stats.damageTaken += healthBefore - player.GetHealth();
             event.hits.push_back(Hit{player.GetPosition(), attack.damage});
         }
         strikeEvents.push_back(std::move(event));
@@ -301,9 +311,10 @@ namespace core {
     }
 
     void Game::RemoveDead() {
-        std::erase_if(enemies, [](const auto& enemy) { return !enemy->IsAlive(); });
+        stats.enemiesKilled += static_cast<int>(std::erase_if(enemies, [](const auto& enemy) { return !enemy->IsAlive(); }));
         if (boss && !boss->IsAlive()) {
             boss.reset();
+            stats.bossDefeated = true;
         }
     }
 

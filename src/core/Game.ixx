@@ -19,6 +19,15 @@ export namespace core {
         GameOver   // Le joueur n'a plus de PV : plus rien ne bouge
     };
 
+    // Statistiques de la partie (affichées sur l'écran de mort)
+    struct GameStats {
+        int enemiesKilled{0};            // Ennemis tués (sans le boss)
+        int damageDealt{0};              // PV réellement retirés aux adversaires
+        int damageTaken{0};              // PV réellement perdus par le joueur
+        Seconds survivalTime{0.0f};      // Temps de jeu tant que la partie est en cours
+        bool bossDefeated{false};        // true si le boss a été tué
+    };
+
     // Entité touchée par une frappe
     struct Hit {
         GridPos position;   // Position de l'entité touchée (case en haut à gauche pour le boss)
@@ -48,7 +57,7 @@ export namespace core {
         // seed : graine du hasard des sauts des adversaires
         Game(Dungeon dungeon, const std::uint32_t seed);
 
-        // Fait avancer la partie de elapsed : minuteries du joueur, activation des adversaires
+        // Fait avancer la partie de elapsed : temps de survie, minuteries du joueur, activation des adversaires
         // de la salle du joueur, frappes des adversaires prêts, retrait des morts, fin de partie
         void Update(const Seconds elapsed);
 
@@ -75,6 +84,9 @@ export namespace core {
 
         // Renvoie l'état de la partie
         GameState GetState() const noexcept;
+
+        // Renvoie les statistiques de la partie
+        const GameStats& GetStats() const noexcept;
 
         // Indique si le joueur est dans une salle où il reste des adversaires
         bool IsInCombat() const;
@@ -120,7 +132,7 @@ export namespace core {
         // Renvoie les cases occupées par le joueur et par les adversaires autres que self
         std::vector<GridPos> TilesTakenByOthers(const Hostile& self) const;
 
-        // Retire les ennemis morts et le boss mort
+        // Retire les ennemis morts et le boss mort, et les compte dans les statistiques
         void RemoveDead();
 
         Dungeon dungeon;
@@ -130,6 +142,7 @@ export namespace core {
         GameState state{GameState::Playing};
         std::mt19937 random;
         std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface
+        GameStats stats;
     };
 
 }
