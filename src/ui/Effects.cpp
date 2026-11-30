@@ -78,10 +78,6 @@ namespace ui {
         return damageTexts;
     }
 
-    bool Effects::IsEmpty() const noexcept {
-        return particles.empty() && damageTexts.empty() && flashes.empty();
-    }
-
     core::Seconds Effects::ImpactDelay(const core::StrikeEvent& event, const core::GridPos tile) noexcept {
         const auto distance = static_cast<float>(core::ChebyshevDistance(event.origin, tile));
         switch (event.attack.id) {

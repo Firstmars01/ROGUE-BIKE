@@ -310,7 +310,6 @@ TEST_CASE("Une attaque du joueur produit une frappe avec ses cibles touchees", "
     const auto events = game.TakeStrikeEvents();
     REQUIRE(events.size() == 1);
     REQUIRE(events[0].attack.id == AttackId::HornBlast);
-    REQUIRE(events[0].byPlayer);
     REQUIRE(events[0].origin == GridPos{10, 2});
     REQUIRE(events[0].area == game.AttackArea(1, GridPos{10, 2}));
     REQUIRE(events[0].hits.size() == 1);
@@ -334,7 +333,6 @@ TEST_CASE("La frappe d'un adversaire est transmise, qu'elle touche le joueur ou 
         const auto events = game.TakeStrikeEvents();
         REQUIRE(events.size() == 1);
         REQUIRE(events[0].attack.id == AttackId::KnifeStab);
-        REQUIRE_FALSE(events[0].byPlayer);
         REQUIRE(events[0].origin == GridPos{11, 2});   // position avant le saut
         REQUIRE(events[0].hits.size() == 1);
         REQUIRE(events[0].hits[0].position == GridPos{10, 1});

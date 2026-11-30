@@ -46,8 +46,11 @@ namespace core {
         return pos.x >= x && pos.x < x + width && pos.y >= y && pos.y < y + height;
     }
 
-    bool IsInAnyRoom(const std::vector<Room>& rooms, const GridPos pos) {
-        return std::ranges::any_of(rooms, [pos](const Room& room) { return room.Contains(pos); });
+    namespace {
+        // Indique si pos appartient à l'une des salles (utilisé seulement par la génération)
+        bool IsInAnyRoom(const std::vector<Room>& rooms, const GridPos pos) {
+            return std::ranges::any_of(rooms, [pos](const Room& room) { return room.Contains(pos); });
+        }
     }
 
     // ----- DungeonGenerator -----

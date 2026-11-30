@@ -74,9 +74,10 @@ export namespace ui {
         // focus : case suivie par la caméra (le joueur). Le résultat peut être hors de la carte.
         core::GridPos CellAt(const ScreenPos screen, const core::GridPos focus) const noexcept;
 
-    private:
-        // Textures chargées (définies dans Renderer.cpp)
+        // Textures chargées (définies dans Renderer.cpp : opaques en dehors de ce fichier)
         struct Sprites;
+
+    private:
 
         // Renvoie la vue de la caméra : fixe à x1, centrée sur la case focus à partir de x2
         CameraView View(const core::GridPos focus) const noexcept;

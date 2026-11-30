@@ -47,7 +47,6 @@ export namespace core {
     // Frappe qui vient d'avoir lieu (données pour les effets visuels de l'interface)
     struct StrikeEvent {
         Attack attack;                 // Attaque utilisée
-        bool byPlayer;                 // true : attaque du joueur ; false : frappe d'un adversaire
         GridPos origin;                // Position de l'attaquant
         GridPos target;                // Case visée (origin pour une attaque centrée sur l'attaquant)
         std::vector<GridPos> area;     // Cases touchées

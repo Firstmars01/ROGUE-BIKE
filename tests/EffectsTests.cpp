@@ -18,9 +18,9 @@ namespace {
     constexpr auto origin = ScreenPos{500.0f, 100.0f};
 
     // Frappe de attack depuis from vers target, sur area, avec les entités touchées hits
-    StrikeEvent MakeEvent(const Attack& attack, const bool byPlayer, const GridPos from, const GridPos target,
+    StrikeEvent MakeEvent(const Attack& attack, const GridPos from, const GridPos target,
                           const std::vector<GridPos>& area, const std::vector<Hit>& hits = {}) {
-        return StrikeEvent{attack, byPlayer, from, target, area, hits};
+        return StrikeEvent{attack, from, target, area, hits};
     }
 
     // Compte les particules de effects qui utilisent sprite
@@ -62,18 +62,18 @@ TEST_CASE("Chaque attaque cree ses propres effets", "[effects]") {
     auto effects = Effects{origin, GENERATE(range(0u, 50u))};
 
     SECTION("Coup de casque : impact et étincelles") {
-        effects.Add(MakeEvent(helmetStrike, true, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}));
+        effects.Add(MakeEvent(helmetStrike, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}));
         REQUIRE(CountSprite(effects, EffectSprite::Impact) == 1);
         REQUIRE(CountSprite(effects, EffectSprite::Spark) == 6);
     }
     SECTION("Klaxon : une onde par case") {
-        effects.Add(MakeEvent(hornBlast, true, GridPos{2, 2}, GridPos{2, 2}, area));
+        effects.Add(MakeEvent(hornBlast, GridPos{2, 2}, GridPos{2, 2}, area));
         REQUIRE(CountSprite(effects, EffectSprite::Ring) == 2);
     }
     SECTION("Couteau, batte et onde de choc") {
-        effects.Add(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, area));
-        effects.Add(MakeEvent(batSwing, false, GridPos{2, 2}, GridPos{2, 2}, area));
-        effects.Add(MakeEvent(shockwave, false, GridPos{2, 2}, GridPos{2, 2}, area));
+        effects.Add(MakeEvent(knifeStab, GridPos{2, 2}, GridPos{2, 2}, area));
+        effects.Add(MakeEvent(batSwing, GridPos{2, 2}, GridPos{2, 2}, area));
+        effects.Add(MakeEvent(shockwave, GridPos{2, 2}, GridPos{2, 2}, area));
         REQUIRE(CountSprite(effects, EffectSprite::Slash) == 2);
         REQUIRE(CountSprite(effects, EffectSprite::Smash) == 2);
         REQUIRE(CountSprite(effects, EffectSprite::Shock) == 2);
@@ -84,7 +84,7 @@ TEST_CASE("Chaque attaque cree ses propres effets", "[effects]") {
 TEST_CASE("Le cocktail vole jusqu'a la case visee puis brule pendant l'immobilisation", "[effects]") {
     auto effects = Effects{origin, GENERATE(range(0u, 50u))};
     const auto target = GridPos{6, 2};
-    effects.Add(MakeEvent(molotov, true, GridPos{2, 2}, target, {target, GridPos{7, 2}}));
+    effects.Add(MakeEvent(molotov, GridPos{2, 2}, target, {target, GridPos{7, 2}}));
 
     const auto& bottle = effects.GetParticles().front();
     REQUIRE(bottle.sprite == EffectSprite::Bottle);
@@ -110,16 +110,16 @@ TEST_CASE("Le cocktail vole jusqu'a la case visee puis brule pendant l'immobilis
 }
 
 TEST_CASE("Les ondes se propagent depuis l'attaquant", "[effects]") {
-    const auto event = MakeEvent(shockwave, false, GridPos{2, 2}, GridPos{2, 2}, {});
+    const auto event = MakeEvent(shockwave, GridPos{2, 2}, GridPos{2, 2}, {});
     REQUIRE(Effects::ImpactDelay(event, GridPos{2, 2}) == Seconds{0.0f});
     REQUIRE(Effects::ImpactDelay(event, GridPos{5, 3}) > Effects::ImpactDelay(event, GridPos{3, 3}));
-    REQUIRE(Effects::ImpactDelay(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, {}), GridPos{3, 3})
+    REQUIRE(Effects::ImpactDelay(MakeEvent(knifeStab, GridPos{2, 2}, GridPos{2, 2}, {}), GridPos{3, 3})
             == Seconds{0.0f});
 }
 
 TEST_CASE("Une entite touchee clignote et affiche ses degats", "[effects]") {
     auto effects = Effects{origin, 1};
-    effects.Add(MakeEvent(helmetStrike, true, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25, HitTarget::Hostile}}));
+    effects.Add(MakeEvent(helmetStrike, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25, HitTarget::Hostile}}));
 
     REQUIRE(effects.GetDamageTexts().size() == 1);
     REQUIRE(effects.GetDamageTexts()[0].amount == 25);
@@ -137,22 +137,28 @@ TEST_CASE("Une entite touchee clignote et affiche ses degats", "[effects]") {
 
 TEST_CASE("Les degats recus par le joueur sont marques comme tels", "[effects]") {
     auto effects = Effects{origin, 1};
-    effects.Add(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, {GridPos{3, 2}}, {Hit{GridPos{3, 2}, 8, HitTarget::Player}}));
+    effects.Add(MakeEvent(knifeStab, GridPos{2, 2}, GridPos{2, 2}, {GridPos{3, 2}}, {Hit{GridPos{3, 2}, 8, HitTarget::Player}}));
     REQUIRE(effects.GetDamageTexts()[0].target == HitTarget::Player);
 }
 
 TEST_CASE("Les effets disparaissent une fois termines", "[effects]") {
     auto effects = Effects{origin, GENERATE(range(0u, 50u))};
-    effects.Add(MakeEvent(molotov, true, GridPos{2, 2}, GridPos{6, 2}, {GridPos{6, 2}}, {Hit{GridPos{6, 2}, 40, HitTarget::Hostile}}));
-    REQUIRE_FALSE(effects.IsEmpty());
+    effects.Add(MakeEvent(molotov, GridPos{2, 2}, GridPos{6, 2}, {GridPos{6, 2}}, {Hit{GridPos{6, 2}, 40, HitTarget::Hostile}}));
+    REQUIRE_FALSE(effects.GetParticles().empty());
+    REQUIRE_FALSE(effects.IsFlashing(GridPos{6, 2}));   // le cocktail n'est pas encore arrivé
 
     effects.Update(Seconds{-5.0f});   // durée négative ignorée
     REQUIRE(effects.GetParticles().front().time.age == Seconds{0.0f});
 
     effects.Update(Seconds{10.0f});
-    REQUIRE(effects.IsEmpty());
+    REQUIRE(effects.GetParticles().empty());
+    REQUIRE(effects.GetDamageTexts().empty());
+    REQUIRE_FALSE(effects.IsFlashing(GridPos{6, 2}));
 
-    effects.Add(MakeEvent(hornBlast, true, GridPos{2, 2}, GridPos{2, 2}, {GridPos{2, 2}}));
+    effects.Add(MakeEvent(hornBlast, GridPos{2, 2}, GridPos{2, 2}, {GridPos{2, 2}}));
+    effects.Add(MakeEvent(helmetStrike, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25, HitTarget::Hostile}}));
     effects.Clear();
-    REQUIRE(effects.IsEmpty());
+    REQUIRE(effects.GetParticles().empty());
+    REQUIRE(effects.GetDamageTexts().empty());
+    REQUIRE_FALSE(effects.IsFlashing(GridPos{2, 2}));
 }

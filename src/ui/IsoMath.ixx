@@ -37,15 +37,7 @@ export namespace ui {
         float zoom;
     };
 
-    // Renvoie la position à l'écran du point world vu par view
-    constexpr ScreenPos WorldToScreen(const ScreenPos world, const CameraView& view) noexcept {
-        return ScreenPos{
-            (world.x - view.target.x) * view.zoom + view.offset.x,
-            (world.y - view.target.y) * view.zoom + view.offset.y
-        };
-    }
-
-    // Renvoie le point du monde affiché au point screen (inverse de WorldToScreen ; zoom > 0)
+    // Renvoie le point du monde affiché au point screen par view (inverse de la caméra raylib ; zoom > 0)
     constexpr ScreenPos ScreenToWorld(const ScreenPos screen, const CameraView& view) noexcept {
         return ScreenPos{
             (screen.x - view.offset.x) / view.zoom + view.target.x,

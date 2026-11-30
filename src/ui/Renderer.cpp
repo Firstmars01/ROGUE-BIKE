@@ -294,11 +294,6 @@ namespace ui {
             DrawText(text.c_str(), x, y, fontSize, color);
         }
 
-        // Indique si tiles contient pos
-        bool Contains(const std::vector<core::GridPos>& tiles, const core::GridPos pos) {
-            return std::ranges::find(tiles, pos) != tiles.end();
-        }
-
         // Indique si un immeuble en building recouvre à l'écran la case target : cases (x - i, y - j)
         // derrière lui avec |i - j| <= 1 et i, j <= buildingRowsCovered
         bool Covers(const core::GridPos building, const core::GridPos target) {
@@ -308,12 +303,13 @@ namespace ui {
                    && i + j > 0 && std::abs(i - j) <= 1;
         }
 
-        // Indique si un immeuble en pos cacherait un couloir (case praticable hors de toute salle)
-        bool HidesCorridorTile(const core::Dungeon& dungeon, const core::GridPos pos) {
+        // Indique si un immeuble en building recouvre une case qui vérifie matches
+        template <typename Predicate>
+        bool CoversAny(const core::GridPos building, const Predicate& matches) {
             for (auto i = 0; i <= buildingRowsCovered; ++i) {
                 for (auto j = 0; j <= buildingRowsCovered; ++j) {
-                    const auto behind = core::GridPos{pos.x - i, pos.y - j};
-                    if (Covers(pos, behind) && dungeon.grid.IsWalkable(behind) && !core::IsInAnyRoom(dungeon.rooms, behind)) {
+                    const auto behind = core::GridPos{building.x - i, building.y - j};
+                    if (Covers(building, behind) && matches(behind)) {
                         return true;
                     }
                 }
@@ -321,20 +317,191 @@ namespace ui {
             return false;
         }
 
-        // Renvoie les cases qu'aucun immeuble ne doit cacher : joueur, ennemis, civils, boss, case sous la souris
-        std::vector<core::GridPos> ImportantTiles(const SceneView& scene) {
-            auto tiles = scene.boss ? scene.boss->OccupiedTiles() : std::vector<core::GridPos>{};
-            tiles.push_back(scene.player.GetPosition());
-            for (const auto& enemy : scene.enemies) {
-                tiles.push_back(enemy->GetPosition());
+        // Entité dessinée sur une case
+        enum class OccupantKind {
+            Player,
+            Enemy,      // index dans SceneView::enemies
+            Civilian,   // index dans SceneView::civilians
+            Boss        // posé sur sa dernière case (dessiné après ses 4 cases)
+        };
+
+        // Occupant d'une case : type et index dans la liste correspondante
+        struct Occupant {
+            OccupantKind kind;
+            std::size_t index;
+        };
+
+        // Tables d'une image, une valeur par case : surcouches, cases à ne pas cacher, rues, occupants.
+        // Construites une seule fois par image : le dessin ne reparcourt plus les listes pour chaque case.
+        class SceneIndex {
+        public:
+            // Remplit les tables à partir de scene
+            // (parenthèses : constructeur « taille, valeur » des vecteurs, et non une liste d'éléments)
+            explicit SceneIndex(const SceneView& scene)
+                : width{scene.dungeon.grid.GetWidth()},
+                  height{scene.dungeon.grid.GetHeight()},
+                  layers(Size()),
+                  important(Size(), false),
+                  corridor(Size(), false),
+                  occupants(Size()) {
+                MarkLayers(scene);
+                MarkCorridors(scene.dungeon);
+                MarkOccupants(scene);
             }
-            for (const auto& civilian : scene.civilians) {
-                tiles.push_back(civilian.GetPosition());
+
+            // Renvoie les surcouches de pos (case de la carte)
+            const TileLayers& LayersAt(const core::GridPos pos) const {
+                return layers[*IndexOf(pos)];
             }
-            if (scene.hoveredTile) {
-                tiles.push_back(*scene.hoveredTile);
+
+            // Indique si pos ne doit pas être cachée par un immeuble (entité ou case survolée)
+            bool IsImportant(const core::GridPos pos) const {
+                const auto index = IndexOf(pos);
+                return index && important[*index];
             }
-            return tiles;
+
+            // Indique si pos est une rue (case praticable hors de toute salle)
+            bool IsCorridor(const core::GridPos pos) const {
+                const auto index = IndexOf(pos);
+                return index && corridor[*index];
+            }
+
+            // Renvoie l'entité à dessiner sur pos, ou std::nullopt
+            std::optional<Occupant> OccupantAt(const core::GridPos pos) const {
+                return occupants[*IndexOf(pos)];
+            }
+
+        private:
+            // Renvoie le nombre de cases
+            std::size_t Size() const {
+                return static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+            }
+
+            // Renvoie l'index de pos dans les tables, ou std::nullopt hors de la carte
+            std::optional<std::size_t> IndexOf(const core::GridPos pos) const {
+                if (pos.x < 0 || pos.y < 0 || pos.x >= width || pos.y >= height) {
+                    return std::nullopt;
+                }
+                return static_cast<std::size_t>(pos.y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(pos.x);
+            }
+
+            // Active la surcouche member sur chaque case de tiles
+            void Mark(const std::vector<core::GridPos>& tiles, bool TileLayers::* const member) {
+                for (const auto& tile : tiles) {
+                    if (const auto index = IndexOf(tile)) {
+                        layers[*index].*member = true;
+                    }
+                }
+            }
+
+            // Surcouches de la scène et case survolée
+            void MarkLayers(const SceneView& scene) {
+                Mark(scene.reachableTiles, &TileLayers::reachable);
+                Mark(scene.attackTargets, &TileLayers::attackTarget);
+                Mark(scene.dangerTiles, &TileLayers::danger);
+                Mark(scene.attackArea, &TileLayers::attackArea);
+                if (scene.hoveredTile) {
+                    Mark({*scene.hoveredTile}, &TileLayers::hovered);
+                    MarkImportant(*scene.hoveredTile);
+                }
+            }
+
+            // Rues : cases praticables qui ne sont dans aucune salle
+            void MarkCorridors(const core::Dungeon& dungeon) {
+                auto inRoom = std::vector<bool>(Size(), false);
+                for (const auto& room : dungeon.rooms) {
+                    for (auto y = room.GetY(); y < room.GetY() + room.GetHeight(); ++y) {
+                        for (auto x = room.GetX(); x < room.GetX() + room.GetWidth(); ++x) {
+                            if (const auto index = IndexOf(core::GridPos{x, y})) {
+                                inRoom[*index] = true;
+                            }
+                        }
+                    }
+                }
+                for (auto y = 0; y < height; ++y) {
+                    for (auto x = 0; x < width; ++x) {
+                        const auto index = *IndexOf(core::GridPos{x, y});
+                        corridor[index] = !inRoom[index] && dungeon.grid.IsWalkable(core::GridPos{x, y});
+                    }
+                }
+            }
+
+            // Entités : case où les dessiner, et cases qu'aucun immeuble ne doit cacher
+            void MarkOccupants(const SceneView& scene) {
+                Place(scene.player.GetPosition(), Occupant{OccupantKind::Player, 0});
+                for (auto index = std::size_t{0}; index < scene.enemies.size(); ++index) {
+                    Place(scene.enemies[index]->GetPosition(), Occupant{OccupantKind::Enemy, index});
+                }
+                for (auto index = std::size_t{0}; index < scene.civilians.size(); ++index) {
+                    Place(scene.civilians[index].GetPosition(), Occupant{OccupantKind::Civilian, index});
+                }
+                if (scene.boss) {
+                    const auto tiles = scene.boss->OccupiedTiles();
+                    std::ranges::for_each(tiles, [this](const core::GridPos tile) { MarkImportant(tile); });
+                    Place(tiles.back(), Occupant{OccupantKind::Boss, 0});
+                }
+            }
+
+            // Pose occupant sur pos (case importante)
+            void Place(const core::GridPos pos, const Occupant occupant) {
+                if (const auto index = IndexOf(pos)) {
+                    occupants[*index] = occupant;
+                    important[*index] = true;
+                }
+            }
+
+            // Marque pos comme case qu'aucun immeuble ne doit cacher
+            void MarkImportant(const core::GridPos pos) {
+                if (const auto index = IndexOf(pos)) {
+                    important[*index] = true;
+                }
+            }
+
+            int width;
+            int height;
+            std::vector<TileLayers> layers;
+            std::vector<bool> important;
+            std::vector<bool> corridor;
+            std::vector<std::optional<Occupant>> occupants;
+        };
+
+        // Dessine occupant sur la case de centre center avec les textures sprites ; origin : centre de la case (0, 0) ;
+        // playerScreenX : abscisse du joueur (les autres entités se tournent vers lui)
+        void DrawOccupant(const SceneView& scene, const Occupant& occupant, const ScreenPos center, const float playerScreenX,
+                          const Renderer::Sprites& sprites, const ScreenPos origin) {
+            // Orientation : le joueur regarde vers la case visée, les autres vers le joueur
+            const auto facesPlayer = playerScreenX < center.x;
+            switch (occupant.kind) {
+                case OccupantKind::Player: {
+                    const auto& player = scene.player;
+                    const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < center.x;
+                    DrawCharacter(center, player, sprites.player, facesLeft,
+                                  TintAt(scene.effects, player.GetPosition(), player.IsLocked() ? lockedTint : WHITE), playerBar);
+                    break;
+                }
+                case OccupantKind::Enemy: {
+                    const auto& enemy = *scene.enemies[occupant.index];
+                    const auto& sprite = enemy.GetKind() == core::EnemyKind::Fast ? sprites.fastEnemy : sprites.heavyEnemy;
+                    DrawCharacter(center, enemy, sprite, facesPlayer, TintAt(scene.effects, enemy.GetPosition(), WHITE),
+                                  enemyBar, CountdownOf(enemy));
+                    break;
+                }
+                case OccupantKind::Civilian: {
+                    const auto& civilian = scene.civilians[occupant.index];
+                    DrawCharacter(center, civilian, sprites.civilian, facesPlayer,
+                                  TintAt(scene.effects, civilian.GetPosition(), WHITE), civilianBar);
+                    break;
+                }
+                case OccupantKind::Boss: {
+                    // Centré sur son carré : milieu de sa première et de sa dernière case (center)
+                    const auto& boss = *scene.boss;
+                    const auto first = GridToScreen(boss.GetPosition(), origin);
+                    const auto middle = ScreenPos{(first.x + center.x) / 2.0f, (first.y + center.y) / 2.0f};
+                    DrawCharacter(middle, boss, sprites.boss, playerScreenX < middle.x,
+                                  TintAt(scene.effects, boss.GetPosition(), WHITE), bossBar, CountdownOf(boss));
+                    break;
+                }
+            }
         }
 
     }
@@ -388,7 +555,7 @@ namespace ui {
     void Renderer::DrawWorld(const SceneView& scene) const {
         const auto& dungeon = scene.dungeon;
         const auto& grid = dungeon.grid;
-        const auto importantTiles = ImportantTiles(scene);
+        const auto index = SceneIndex{scene};
         const auto playerScreenX = GridToScreen(scene.player.GetPosition(), origin).x;
 
         // Parcours par diagonales (sum = x + y), en gardant y = sum - x dans la grille
@@ -398,26 +565,25 @@ namespace ui {
             for (auto x = firstX; x <= lastX; ++x) {
                 const auto pos = core::GridPos{x, sum - x};
                 const auto center = GridToScreen(pos, origin);
-                switch (grid.GetTile(pos).value_or(core::TileType::Empty)) {
+                const auto tile = grid.GetTile(pos).value_or(core::TileType::Empty);
+                switch (tile) {
                     case core::TileType::Floor:
                         if (pos == dungeon.playerStart) {
                             sprites->manhole.DrawOnTile(center);
                         } else {
-                            (core::IsInAnyRoom(dungeon.rooms, pos) ? sprites->pavement : sprites->asphalt).DrawOnTile(center);
+                            (index.IsCorridor(pos) ? sprites->asphalt : sprites->pavement).DrawOnTile(center);
                         }
                         break;
                     case core::TileType::Stairs:
                         sprites->metro.DrawOnTile(center);
                         break;
                     case core::TileType::Wall:
-                        if (HidesCorridorTile(dungeon, pos)) {
-                            // Trottoir bas devant un couloir pour laisser voir la rue
+                        if (CoversAny(pos, [&index](const core::GridPos behind) { return index.IsCorridor(behind); })) {
+                            // Trottoir bas devant une rue pour la laisser voir
                             sprites->sidewalk.DrawOnTile(center);
                         } else {
                             // Immeuble, transparent s'il cache une entité ou la case visée
-                            const auto hides = std::ranges::any_of(importantTiles, [pos](const core::GridPos tile) {
-                                return Covers(pos, tile);
-                            });
+                            const auto hides = CoversAny(pos, [&index](const core::GridPos behind) { return index.IsImportant(behind); });
                             sprites->BuildingAt(pos).DrawOnTile(center, hides ? seeThroughTint : WHITE);
                         }
                         break;
@@ -426,40 +592,11 @@ namespace ui {
                 }
 
                 // Surcouches et entités juste après leur case : les immeubles placés devant les recouvrent
-                if (grid.IsWalkable(pos)) {
-                    DrawTileOverlays(center, TileLayers{
-                        Contains(scene.reachableTiles, pos),
-                        Contains(scene.attackTargets, pos),
-                        Contains(scene.dangerTiles, pos),
-                        Contains(scene.attackArea, pos),
-                        scene.hoveredTile == pos
-                    });
+                if (tile == core::TileType::Floor || tile == core::TileType::Stairs) {
+                    DrawTileOverlays(center, index.LayersAt(pos));
                 }
-                // Orientation : le joueur regarde vers la case visée, les adversaires vers le joueur
-                if (pos == scene.player.GetPosition()) {
-                    const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < center.x;
-                    DrawCharacter(center, scene.player, sprites->player, facesLeft,
-                                  TintAt(scene.effects, pos, scene.player.IsLocked() ? lockedTint : WHITE), playerBar);
-                }
-                for (const auto& enemy : scene.enemies) {
-                    if (enemy->GetPosition() == pos) {
-                        const auto& sprite = enemy->GetKind() == core::EnemyKind::Fast ? sprites->fastEnemy : sprites->heavyEnemy;
-                        DrawCharacter(center, *enemy, sprite, playerScreenX < center.x, TintAt(scene.effects, pos, WHITE),
-                                      enemyBar, CountdownOf(*enemy));
-                    }
-                }
-                for (const auto& civilian : scene.civilians) {
-                    if (civilian.GetPosition() == pos) {
-                        DrawCharacter(center, civilian, sprites->civilian, playerScreenX < center.x,
-                                      TintAt(scene.effects, pos, WHITE), civilianBar);
-                    }
-                }
-                // Boss après sa dernière case, centré sur son carré (milieu de la première et de la dernière case)
-                if (scene.boss && pos == scene.boss->OccupiedTiles().back()) {
-                    const auto first = GridToScreen(scene.boss->GetPosition(), origin);
-                    const auto middle = ScreenPos{(first.x + center.x) / 2.0f, (first.y + center.y) / 2.0f};
-                    DrawCharacter(middle, *scene.boss, sprites->boss, playerScreenX < middle.x,
-                                  TintAt(scene.effects, scene.boss->GetPosition(), WHITE), bossBar, CountdownOf(*scene.boss));
+                if (const auto occupant = index.OccupantAt(pos)) {
+                    DrawOccupant(scene, *occupant, center, playerScreenX, *sprites, origin);
                 }
             }
         }

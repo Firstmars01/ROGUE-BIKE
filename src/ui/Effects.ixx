@@ -161,9 +161,6 @@ export namespace ui {
         // Renvoie les chiffres de dégâts en cours
         const std::vector<DamageText>& GetDamageTexts() const noexcept;
 
-        // Indique s'il ne reste aucun effet
-        bool IsEmpty() const noexcept;
-
         // Renvoie le délai entre la frappe event et son arrivée sur tile : vol du cocktail,
         // propagation des ondes (klaxon, batte, onde de choc) depuis l'attaquant, 0 sinon
         static core::Seconds ImpactDelay(const core::StrikeEvent& event, const core::GridPos tile) noexcept;

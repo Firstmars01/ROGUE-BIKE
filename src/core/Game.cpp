@@ -76,7 +76,7 @@ namespace core {
 
         // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
         const auto& attack = Player::attacks[attackIndex];
-        auto event = StrikeEvent{attack, true, player.GetPosition(), target, area, {}};
+        auto event = StrikeEvent{attack, player.GetPosition(), target, area, {}};
         const auto strike = [this, &area, &attack, &event](Hostile& hostile) {
             if (IsHit(hostile, area)) {
                 // PV réellement retirés (un adversaire presque mort perd moins que les dégâts de l'attaque)
@@ -245,7 +245,7 @@ namespace core {
         }
         const auto& attack = hostile.GetAttackType();
         const auto origin = hostile.GetPosition();
-        auto event = StrikeEvent{attack, false, origin, origin, StrikeArea(hostile), {}};
+        auto event = StrikeEvent{attack, origin, origin, StrikeArea(hostile), {}};
         if (Contains(event.area, player.GetPosition())) {
             const auto healthBefore = player.GetHealth();
             player.TakeDamage(attack.damage);

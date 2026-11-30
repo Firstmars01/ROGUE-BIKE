@@ -64,9 +64,6 @@ export namespace core {
         std::vector<GridPos> civilianSpawns;  // Civils (seulement dans les salles des ennemis, jamais sur leurs cases)
     };
 
-    // Indique si pos appartient à l'une des salles
-    bool IsInAnyRoom(const std::vector<Room>& rooms, const GridPos pos);
-
     // Générateur procédural basé sur std::mt19937
     class DungeonGenerator {
     public:

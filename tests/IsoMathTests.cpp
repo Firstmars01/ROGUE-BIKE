@@ -7,6 +7,17 @@ import ui.isoMath;
 using namespace core;
 using namespace ui;
 
+namespace {
+    // Position à l'écran du point world vu par view : ce que fait la caméra raylib (Camera2D),
+    // reproduit ici pour vérifier que ScreenToWorld en est bien l'inverse
+    constexpr ScreenPos WorldToScreen(const ScreenPos world, const CameraView& view) noexcept {
+        return ScreenPos{
+            (world.x - view.target.x) * view.zoom + view.offset.x,
+            (world.y - view.target.y) * view.zoom + view.offset.y
+        };
+    }
+}
+
 TEST_CASE("FloorToInt arrondit vers le bas, y compris les negatifs", "[isoMath]") {
     STATIC_REQUIRE(FloorToInt(2.7f) == 2);
     STATIC_REQUIRE(FloorToInt(2.0f) == 2);
