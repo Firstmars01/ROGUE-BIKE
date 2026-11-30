@@ -1,4 +1,4 @@
-// Module ui.application (interface) : boucle de jeu, entrées et affichage d'une partie core::Game.
+// Module ui.application (interface) : boucle de jeu, menu de démarrage, entrées et affichage d'une partie core::Game.
 // Implémentation : Application.cpp
 module;
 import std;
@@ -12,6 +12,7 @@ import ui.window;
 import ui.renderer;
 import ui.effects;
 import ui.deathScreen;
+import ui.startMenu;
 
 export namespace ui {
 
@@ -27,10 +28,13 @@ export namespace ui {
         void Run();
 
     private:
-        // Clavier et souris : écran de mort s'il est affiché, sinon zoom (molette), choix d'une attaque
+        // Clavier et souris : menu de démarrage ou écran de mort s'ils sont affichés, sinon zoom (molette), choix d'une attaque
         // (1/2/3 ou boutons), visée et attaque (clic gauche), annulation (clic droit), déplacement
         // (clic gauche sans attaque choisie), nouveau quartier (R)
         void HandleInput();
+
+        // Menu de démarrage : survol et clic sur Jouer (lance la partie)
+        void HandleStartMenuInput();
 
         // Écran de mort : bouton sous la souris ; Rejouer (clic ou Entrée), Nouveau quartier (clic ou R),
         // Quitter (clic ; Échap ferme déjà la fenêtre)
@@ -52,11 +56,12 @@ export namespace ui {
         // sinon la case sous la souris (std::nullopt s'il n'y en a pas)
         std::optional<core::GridPos> AttackTarget() const;
 
-        // Fait avancer la partie de elapsed, crée les effets de ses nouvelles frappes et les fait vieillir,
+        // Fait avancer la partie de elapsed (sauf dans le menu de démarrage : quartier figé), crée les effets de ses nouvelles frappes et les fait vieillir,
         // et compte le temps écoulé depuis la mort du joueur
         void Update(const core::Seconds elapsed);
 
-        // Dessine la partie, la barre d'attaques, l'aide et, 1 s après la mort, l'écran de mort
+        // Dans le menu de démarrage : le quartier figé puis le menu. Sinon : la partie, la barre d'attaques,
+        // l'aide et, 1 s après la mort, l'écran de mort
         void Draw() const;
 
         // Renvoie le dossier des sprites (copié à côté de l'exécutable par CMake)
@@ -74,6 +79,8 @@ export namespace ui {
         core::Seconds timeSinceDeath{0.0f};              // Temps écoulé depuis la mort du joueur
         std::optional<DeathChoice> hoveredDeathButton;   // Bouton de l'écran de mort sous la souris
         bool quitRequested{false};                       // Choix Quitter de l'écran de mort
+        bool inStartMenu{true};                          // Menu de démarrage affiché (au lancement du jeu)
+        bool playHovered{false};                         // Bouton Jouer sous la souris
     };
 
 }

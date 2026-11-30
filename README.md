@@ -39,6 +39,8 @@ Le joueur, un motard, parcourt des quartiers générés procéduralement (places
 │   ├── ui/                 # Bibliothèque rogueUi : affichage et entrées (seule partie qui utilise raylib)
 │   │   ├── IsoMath.ixx                       # ui.isoMath : projection grille <-> écran, caméra (constexpr)
 │   │   ├── Effects.ixx / Effects.cpp         # ui.effects : effets des attaques (logique pure, sans raylib)
+│   │   ├── Widgets.ixx / Widgets.cpp         # ui.widgets : voile, texte centré, boutons (communs aux écrans)
+│   │   ├── StartMenu.ixx / StartMenu.cpp     # ui.startMenu : menu de démarrage (titre, bouton Jouer)
 │   │   ├── DeathScreen.ixx / DeathScreen.cpp # ui.deathScreen : écran de mort (statistiques, boutons)
 │   │   ├── Window.ixx / Window.cpp           # ui.window : fenêtre RAII + canevas virtuel 1920x1080
 │   │   ├── Renderer.ixx / Renderer.cpp       # ui.renderer : sprites (RAII), ordre du peintre, repères, surcouches
@@ -55,6 +57,7 @@ Le joueur, un motard, parcourt des quartiers générés procéduralement (places
     ├── IsoMathTests.cpp
     ├── EffectsTests.cpp
     ├── DeathScreenTests.cpp
+    ├── WidgetsTests.cpp
     └── GameTests.cpp
 ```
 
@@ -95,6 +98,7 @@ python tools/GenerateSprites.py
 
 | Action | Effet |
 |---|---|
+| Menu de démarrage : clic sur « Jouer » | Lance la partie |
 | Survol de la souris | La case visée est éclaircie |
 | Clic gauche sur une case bleue (aucune attaque choisie) | Le joueur s'y téléporte (un clic hors de la zone ne fait rien) |
 | `1`, `2`, `3` ou clic sur un bouton en bas | Choisit le Coup de casque, le Klaxon ou le Cocktail (un second appui annule) |
@@ -179,6 +183,12 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 - Sprites `fx_*.png` générés par `tools/GenerateSprites.py`. Particules : trajectoire calculée (`départ + vitesse × t + gravité × t² / 2`), taille et opacité selon l'avancement ; fonctions `constexpr` testées sans raylib.
 - Les effets sont purement visuels : les dégâts sont appliqués par `core` au moment de la frappe.
 
+### Menu de démarrage (module `ui.startMenu`)
+
+- Au lancement, le premier quartier est affiché figé et assombri, avec le titre « ROGUE BIKE », le sous-titre « Survivre au quartier » et un bouton « Jouer » (encadré en jaune au survol).
+- La partie ne démarre qu'au clic sur « Jouer » : rien ne bouge avant, et aucune autre commande n'est active (Échap quitte toujours le jeu).
+- Le menu et l'écran de mort partagent le module `ui.widgets` (voile, texte centré avec ombre, rangée de boutons centrée) : même style de boutons, pas de code dupliqué.
+
 ### Écran de mort (modules `core.game` et `ui.deathScreen`)
 
 - `core::Game` tient des statistiques (`GameStats`, via `GetStats()`) : ennemis tués, dégâts réellement infligés et reçus (un ennemi à 10 PV touché par le cocktail ne compte que 10), temps survécu (arrêté à la mort), chef de gang vaincu ou non.
@@ -187,7 +197,7 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `GameTests` vérifie les statistiques.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons, les clics et le bouton « Jouer » ; `GameTests` vérifie les statistiques.
 
 ## Conventions de code
 

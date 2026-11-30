@@ -1,0 +1,74 @@
+// Module ui.widgets (implémentation).
+module;
+#include <raylib.h>
+import std;
+
+module ui.widgets;
+
+import core.config;
+
+namespace ui {
+
+    namespace {
+        constexpr Color textShadowColor{0, 0, 0, 200};
+        constexpr int textShadowOffset{3};
+
+        constexpr int widgetFontSize{26};
+        constexpr Color widgetColor{40, 20, 24, 235};
+        constexpr Color hoveredWidgetColor{110, 30, 34, 245};
+        constexpr Color widgetBorderColor{230, 190, 190, 255};
+        constexpr Color hoveredWidgetBorderColor{250, 200, 60, 255};
+
+        // Convertit une couleur du module en couleur raylib
+        Color ToColor(const Rgba color) {
+            return Color{color.r, color.g, color.b, color.a};
+        }
+
+        // Dessine text en (x, y) avec une ombre noire décalée
+        void DrawShadowed(const std::string& text, const int x, const int y, const int fontSize, const Color color) {
+            DrawText(text.c_str(), x + textShadowOffset, y + textShadowOffset, fontSize, textShadowColor);
+            DrawText(text.c_str(), x, y, fontSize, color);
+        }
+    }
+
+    std::vector<ButtonBox> CenteredRow(const std::size_t count, const float width, const float height,
+                                       const float gap, const float top) {
+        const auto total = static_cast<float>(count) * width + static_cast<float>(count > 0 ? count - 1 : 0) * gap;
+        const auto left = (static_cast<float>(core::windowWidth) - total) / 2.0f;
+        auto boxes = std::vector<ButtonBox>{};
+        for (auto index = std::size_t{0}; index < count; ++index) {
+            boxes.push_back(ButtonBox{ScreenPos{left + static_cast<float>(index) * (width + gap), top}, width, height});
+        }
+        return boxes;
+    }
+
+    std::optional<std::size_t> ButtonIndexAt(const std::vector<ButtonBox>& boxes, const ScreenPos screen) {
+        for (auto index = std::size_t{0}; index < boxes.size(); ++index) {
+            if (Contains(boxes[index], screen)) {
+                return index;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void DrawVeil(const Rgba color) {
+        DrawRectangle(0, 0, core::windowWidth, core::windowHeight, ToColor(color));
+    }
+
+    void DrawCenteredText(const std::string_view text, const int top, const int fontSize, const Rgba color) {
+        const auto value = std::string{text};
+        const auto left = (core::windowWidth - MeasureText(value.c_str(), fontSize)) / 2;
+        DrawShadowed(value, left, top, fontSize, ToColor(color));
+    }
+
+    void DrawButton(const ButtonBox& box, const std::string_view label, const bool highlighted) {
+        const auto rect = Rectangle{box.topLeft.x, box.topLeft.y, box.width, box.height};
+        DrawRectangleRec(rect, highlighted ? hoveredWidgetColor : widgetColor);
+        DrawRectangleLinesEx(rect, highlighted ? 3.0f : 1.0f, highlighted ? hoveredWidgetBorderColor : widgetBorderColor);
+        const auto text = std::string{label};
+        const auto textWidth = static_cast<float>(MeasureText(text.c_str(), widgetFontSize));
+        DrawText(text.c_str(), static_cast<int>(rect.x + (rect.width - textWidth) / 2.0f),
+                 static_cast<int>(rect.y + (rect.height - static_cast<float>(widgetFontSize)) / 2.0f), widgetFontSize, RAYWHITE);
+    }
+
+}

@@ -39,6 +39,10 @@ namespace ui {
     }
 
     void Application::HandleInput() {
+        if (inStartMenu) {
+            HandleStartMenuInput();
+            return;
+        }
         if (IsDeathScreenShown()) {
             HandleDeathScreenInput();
             return;
@@ -82,6 +86,13 @@ namespace ui {
         }
     }
 
+    void Application::HandleStartMenuInput() {
+        playHovered = IsPlayButtonAt(window.MousePosition());
+        if (playHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            inStartMenu = false;
+        }
+    }
+
     void Application::HandleDeathScreenInput() {
         hoveredDeathButton = DeathButtonAt(window.MousePosition());
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && hoveredDeathButton) {
@@ -121,6 +132,9 @@ namespace ui {
     }
 
     void Application::Update(const core::Seconds elapsed) {
+        if (inStartMenu) {
+            return;
+        }
         game.Update(elapsed);
         // Les frappes de cette image (joueur et adversaires) deviennent des effets
         for (const auto& event : game.TakeStrikeEvents()) {
@@ -149,9 +163,9 @@ namespace ui {
     void Application::Draw() const {
         ClearBackground(backgroundColor);
 
-        // Surcouches : déplacement sans attaque choisie, sinon cases visables et zone visée
+        // Surcouches : aucune dans le menu ; déplacement sans attaque choisie, sinon cases visables et zone visée
         const auto noTiles = std::vector<core::GridPos>{};
-        const auto reachableTiles = selectedAttack ? noTiles : game.PlayerReachableTiles();
+        const auto reachableTiles = inStartMenu || selectedAttack ? noTiles : game.PlayerReachableTiles();
         const auto attackTargets = selectedAttack ? game.AttackTargets(*selectedAttack) : noTiles;
         const auto target = AttackTarget();
         const auto attackArea = target ? game.AttackArea(*selectedAttack, *target) : noTiles;
@@ -159,6 +173,10 @@ namespace ui {
 
         renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), game.GetEnemies(), game.GetBoss(),
                                      reachableTiles, attackTargets, attackArea, dangerTiles, hoveredTile, effects});
+        if (inStartMenu) {
+            DrawStartMenu(playHovered);
+            return;
+        }
         DrawAttackBar(game.GetPlayer(), selectedAttack);
 
         // Sans accents : la police par défaut de raylib ne les gère pas

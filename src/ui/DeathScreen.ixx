@@ -1,5 +1,6 @@
 // Module ui.deathScreen (interface) : écran de mort affiché par-dessus la carte figée
-// (voile rouge, titre, statistiques de la partie, boutons Rejouer / Nouveau quartier / Quitter). raylib reste cachée dans DeathScreen.cpp.
+// (voile rouge, titre, statistiques de la partie, boutons Rejouer / Nouveau quartier / Quitter).
+// Dessin délégué à ui.widgets (pas de raylib ici).
 // Implémentation : DeathScreen.cpp
 module;
 import std;
