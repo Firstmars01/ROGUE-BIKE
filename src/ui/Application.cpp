@@ -8,6 +8,7 @@ module ui.application;
 import core.config;
 import core.entities;
 import ui.hud;
+import ui.deathScreen;
 
 namespace ui {
 
@@ -77,6 +78,7 @@ namespace ui {
             game = core::Game{seed, core::mapWidth, core::mapHeight};
             effects.Clear();
             selectedAttack.reset();
+            timeSinceDeath = core::Seconds{0.0f};
         }
     }
 
@@ -87,6 +89,9 @@ namespace ui {
             effects.Add(event);
         }
         effects.Update(elapsed);
+        if (game.GetState() == core::GameState::GameOver) {
+            timeSinceDeath += elapsed;
+        }
     }
 
         void Application::ToggleAttack(const std::size_t index) {
@@ -123,6 +128,10 @@ namespace ui {
                                       "   |   1-2-3 : choisir une attaque   |   Clic droit : annuler   |   R : nouveau donjon"
                                       "   |   Echap : quitter", seed, renderer.GetZoom());
         DrawText(help.c_str(), helpMargin, helpMargin, helpFontSize, RAYWHITE);
+
+        if (timeSinceDeath >= deathScreenDelay) {
+            DrawDeathScreen(game.GetStats());
+        }
     }
 
     std::filesystem::path Application::SpritesDirectory() {

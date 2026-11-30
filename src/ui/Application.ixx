@@ -36,10 +36,11 @@ export namespace ui {
         // sinon la case sous la souris (std::nullopt s'il n'y en a pas)
         std::optional<core::GridPos> AttackTarget() const;
 
-        // Fait avancer la partie de elapsed, puis crée les effets de ses nouvelles frappes et les fait vieillir
+        // Fait avancer la partie de elapsed, crée les effets de ses nouvelles frappes et les fait vieillir,
+        // et compte le temps écoulé depuis la mort du joueur
         void Update(const core::Seconds elapsed);
 
-        // Dessine la partie, la barre d'attaques et l'aide
+        // Dessine la partie, la barre d'attaques, l'aide et, 1 s après la mort, l'écran de mort
         void Draw() const;
 
         // Renvoie le dossier des sprites (copié à côté de l'exécutable par CMake)
@@ -54,6 +55,7 @@ export namespace ui {
         std::optional<core::GridPos> hoveredTile;        // Case praticable sous la souris
         std::optional<std::size_t> hoveredButton;        // Bouton d'attaque sous la souris
         std::optional<std::size_t> selectedAttack;       // Attaque en cours de visée
+        core::Seconds timeSinceDeath{0.0f};              // Temps écoulé depuis la mort du joueur
     };
 
 }
