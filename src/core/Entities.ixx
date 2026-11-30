@@ -34,6 +34,9 @@ export namespace core {
         // Retire amount PV (valeur négative ignorée, PV bornés à 0)
         void TakeDamage(const int amount) noexcept;
 
+        // Rend amount PV à une entité vivante (valeur négative ignorée, PV bornés au maximum)
+        void Heal(const int amount) noexcept;
+
         // Nom affichable, défini par chaque classe dérivée
         virtual std::string GetName() const = 0;
 
@@ -101,16 +104,31 @@ export namespace core {
         Cooldown moveCooldown{};
     };
 
-    // Civil (joggeur) : n'attaque jamais, peut être blessé par le joueur comme par les adversaires
+    // Civil (joggeur) : n'attaque jamais, avance d'une case toutes les moveDelay, peut être blessé
+    // par le joueur comme par les adversaires
     class Civilian final : public Entity {
     public:
         static constexpr int startHealth{30};
+        static constexpr Seconds moveDelay{0.8f};   // Temps entre deux pas
 
-        // Civil en position, avec startHealth PV
-        explicit Civilian(const GridPos position);
+        // Civil en position, avec startHealth PV ; firstStep : délai avant son premier pas
+        // (différent pour chaque civil, pour qu'ils ne bougent pas tous en même temps)
+        Civilian(const GridPos position, const Seconds firstStep);
 
         // Renvoie "Joggeur"
         std::string GetName() const override;
+
+        // Fait avancer le délai avant le prochain pas
+        void Update(const Seconds elapsed) noexcept;
+
+        // Indique si le civil peut faire un pas
+        bool IsReadyToMove() const noexcept;
+
+        // Relance le délai après un pas (ou une tentative bloquée)
+        void RestartMove() noexcept;
+
+    private:
+        Cooldown stepCooldown{};
     };
 
     // Adversaire immobile qui frappe sa zone à intervalle régulier une fois activé (classe abstraite)

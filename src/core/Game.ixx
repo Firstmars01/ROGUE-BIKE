@@ -1,5 +1,5 @@
 // Module core.game (interface) : règles d'une partie en temps réel (déplacements, attaques du joueur,
-// activation et frappes des adversaires, morts). Aucune dépendance graphique.
+// activation et frappes des adversaires, promenade des civils, morts). Aucune dépendance graphique.
 // Implémentation : Game.cpp
 module;
 import std;
@@ -26,12 +26,21 @@ export namespace core {
         int damageTaken{0};              // PV réellement perdus par le joueur
         Seconds survivalTime{0.0f};      // Temps de jeu tant que la partie est en cours
         bool bossDefeated{false};        // true si le boss a été tué
+        int civiliansKilled{0};          // Civils tués (par le joueur ou par les adversaires)
+    };
+
+    // Type d'entité touchée par une frappe
+    enum class HitTarget {
+        Player,
+        Hostile,    // Ennemi ou boss
+        Civilian
     };
 
     // Entité touchée par une frappe
     struct Hit {
         GridPos position;   // Position de l'entité touchée (case en haut à gauche pour le boss)
         int damage;         // Dégâts reçus
+        HitTarget target;   // Type d'entité touchée
     };
 
     // Frappe qui vient d'avoir lieu (données pour les effets visuels de l'interface)
@@ -49,6 +58,8 @@ export namespace core {
     public:
         // Distance maximale (en cases, diagonales comprises) d'un saut d'adversaire après une frappe
         static constexpr int maxHostileJump{3};
+        // PV rendus au joueur pour chaque civil qu'il tue
+        static constexpr int civilianKillHeal{10};
 
         // Génère un étage width x height avec seed et place toutes les entités
         Game(const std::uint32_t seed, const int width, const int height);
@@ -58,7 +69,7 @@ export namespace core {
         Game(Dungeon dungeon, const std::uint32_t seed);
 
         // Fait avancer la partie de elapsed : temps de survie, minuteries du joueur, activation des adversaires
-        // de la salle du joueur, frappes des adversaires prêts, retrait des morts, fin de partie
+        // de la salle du joueur, frappes des adversaires prêts, pas des civils, retrait des morts, fin de partie
         void Update(const Seconds elapsed);
 
         // Déplace le joueur sur target (portée, murs, obstacles ; délai entre deux déplacements en combat).
@@ -67,7 +78,8 @@ export namespace core {
 
         // Lance l'attaque attackIndex du joueur sur target (pour une attaque de portée 0, target est la case
         // du joueur). Refusée si la cible n'est pas à portée ou en vue, ou si le cooldown n'est pas fini.
-        // Les adversaires touchés perdent des PV et s'activent. Renvoie true si l'attaque est lancée.
+        // Les adversaires touchés perdent des PV et s'activent ; les civils touchés perdent des PV, et chaque
+        // civil tué rend civilianKillHeal PV au joueur. Renvoie true si l'attaque est lancée.
         bool TryAttack(const std::size_t attackIndex, const GridPos target);
 
         // Renvoie l'étage
@@ -118,24 +130,35 @@ export namespace core {
         // Renvoie l'index de la salle qui contient pos, ou std::nullopt (couloir)
         std::optional<std::size_t> RoomOf(const GridPos pos) const;
 
-        // Renvoie les cases occupées par les adversaires
+        // Renvoie les cases occupées par les adversaires et les civils (le joueur ne peut ni s'y arrêter ni les traverser)
         std::vector<GridPos> ObstacleTiles() const;
 
         // Active les adversaires de la salle où se trouve le joueur
         void ActivateHostilesInPlayerRoom();
 
-        // Fait avancer le compteur de hostile ; s'il est prêt, frappe sa zone, le relance et le fait sauter
+        // Fait avancer le compteur de hostile ; s'il est prêt, frappe sa zone (joueur et civils), le relance
+        // et le fait sauter
         void UpdateHostile(Hostile& hostile, const Seconds elapsed);
+
+        // Fait avancer le délai de chaque civil ; ceux qui sont prêts avancent d'une case libre de leur salle
+        void UpdateCivilians(const Seconds elapsed);
+
+        // Retire damage PV aux civils dont la case est dans area et ajoute un Hit par civil touché à hits.
+        // Renvoie le nombre de civils tués par cette frappe.
+        int StrikeCivilians(const std::vector<GridPos>& area, const int damage, std::vector<Hit>& hits);
 
         // Fait sauter hostile sur une position libre de sa salle, à au plus maxHostileJump cases,
         // la plus proche de sa distance préférée au joueur (au hasard parmi les meilleures).
         // Reste sur place si aucune position ne convient.
         void Jump(Hostile& hostile);
 
-        // Renvoie les cases occupées par le joueur et par les adversaires autres que self
+        // Renvoie les cases occupées par le joueur, les civils et les adversaires autres que self
         std::vector<GridPos> TilesTakenByOthers(const Hostile& self) const;
 
-        // Retire les ennemis morts et le boss mort, et les compte dans les statistiques
+        // Renvoie les cases occupées par le joueur, les adversaires et les civils autres que self
+        std::vector<GridPos> TilesTakenAround(const Civilian& self) const;
+
+        // Retire les ennemis, les civils et le boss morts, et les compte dans les statistiques
         void RemoveDead();
 
         Dungeon dungeon;

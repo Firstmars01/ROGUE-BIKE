@@ -42,6 +42,12 @@ namespace core {
         health = std::max(0, health - std::max(0, amount));
     }
 
+    void Entity::Heal(const int amount) noexcept {
+        if (IsAlive()) {
+            health = std::min(maxHealth, health + std::max(0, amount));
+        }
+    }
+
     // ----- Player -----
 
     Player::Player(const GridPos start) : Entity{start, startHealth} {}
@@ -163,10 +169,24 @@ namespace core {
 
     // ----- Civil -----
 
-    Civilian::Civilian(const GridPos position) : Entity{position, startHealth} {}
+    Civilian::Civilian(const GridPos position, const Seconds firstStep) : Entity{position, startHealth} {
+        stepCooldown.Restart(firstStep);
+    }
 
     std::string Civilian::GetName() const {
         return "Joggeur";
+    }
+
+    void Civilian::Update(const Seconds elapsed) noexcept {
+        stepCooldown.Update(elapsed);
+    }
+
+    bool Civilian::IsReadyToMove() const noexcept {
+        return stepCooldown.IsReady();
+    }
+
+    void Civilian::RestartMove() noexcept {
+        stepCooldown.Restart(moveDelay);
     }
 
     // ----- Boss -----

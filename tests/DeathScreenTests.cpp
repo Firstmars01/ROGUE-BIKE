@@ -20,7 +20,7 @@ TEST_CASE("FormatDuration affiche les secondes, puis les minutes", "[deathScreen
 }
 
 TEST_CASE("StatLines affiche toutes les statistiques", "[deathScreen]") {
-    const auto lines = StatLines(GameStats{3, 150, 100, Seconds{83.0f}, false});
+    const auto lines = StatLines(GameStats{3, 150, 100, Seconds{83.0f}, false, 0});
     REQUIRE(lines == std::vector<std::string>{
         "Ennemis tues : 3",
         "Degats infliges : 150",
@@ -28,7 +28,7 @@ TEST_CASE("StatLines affiche toutes les statistiques", "[deathScreen]") {
         "Temps survecu : 1 min 23 s",
         "Chef de gang : toujours en vie"
     });
-    REQUIRE(StatLines(GameStats{0, 0, 0, Seconds{0.0f}, true}).back() == "Chef de gang : vaincu");
+    REQUIRE(StatLines(GameStats{0, 0, 0, Seconds{0.0f}, true, 0}).back() == "Chef de gang : vaincu");
 }
 
 TEST_CASE("DeathButtonAt trouve les 3 boutons centres sous les statistiques", "[deathScreen]") {

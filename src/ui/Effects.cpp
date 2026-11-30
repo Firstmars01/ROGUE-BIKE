@@ -185,7 +185,7 @@ namespace ui {
             const auto delay = ImpactDelay(event, hit.position);
             const auto center = TileCenter(hit.position);
             damageTexts.push_back(DamageText{ScreenPos{center.x, center.y - damageTextHeight}, hit.damage,
-                                             !event.byPlayer, Lifetime{delay, damageTextDuration}});
+                                             hit.target, Lifetime{delay, damageTextDuration}});
             flashes.push_back(HitFlash{hit.position, Lifetime{delay, flashDuration}});
         }
     }

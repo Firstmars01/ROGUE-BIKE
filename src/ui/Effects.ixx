@@ -51,7 +51,7 @@ export namespace ui {
     struct DamageText {
         ScreenPos start;
         int amount;
-        bool onPlayer;   // true : le joueur a été touché (rouge) ; false : un adversaire (jaune)
+        core::HitTarget target;   // Entité touchée (choisit la couleur du chiffre)
         Lifetime time;
     };
 

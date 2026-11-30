@@ -175,7 +175,7 @@ TEST_CASE("Joueur, civil, ennemis et boss se manipulent ensemble via Entity", "[
     entities.push_back(std::make_unique<Player>(GridPos{0, 0}));
     entities.push_back(std::make_unique<Enemy>(GridPos{1, 0}, EnemyKind::Heavy));
     entities.push_back(std::make_unique<Boss>(GridPos{2, 0}));
-    entities.push_back(std::make_unique<Civilian>(GridPos{3, 0}));
+    entities.push_back(std::make_unique<Civilian>(GridPos{3, 0}, Seconds{0.0f}));
 
     // Appels virtuels : chaque classe dérivée répond avec son propre nom
     REQUIRE(entities[0]->GetName() == "Motard");
@@ -186,8 +186,22 @@ TEST_CASE("Joueur, civil, ennemis et boss se manipulent ensemble via Entity", "[
 
 // ----- Civil -----
 
+TEST_CASE("Heal rend des PV sans depasser le maximum ni ranimer", "[entities]") {
+    auto player = Player{GridPos{0, 0}};
+    player.TakeDamage(30);
+    player.Heal(10);
+    REQUIRE(player.GetHealth() == 80);
+    player.Heal(-5);                      // valeur négative ignorée
+    REQUIRE(player.GetHealth() == 80);
+    player.Heal(50);
+    REQUIRE(player.GetHealth() == 100);   // borné au maximum
+    player.TakeDamage(100);
+    player.Heal(10);
+    REQUIRE_FALSE(player.IsAlive());      // un mort reste mort
+}
+
 TEST_CASE("Un civil a 30 PV, se blesse et meurt", "[civilian]") {
-    auto civilian = Civilian{GridPos{4, 5}};
+    auto civilian = Civilian{GridPos{4, 5}, Seconds{0.0f}};
     REQUIRE(civilian.GetPosition() == GridPos{4, 5});
     REQUIRE(civilian.GetHealth() == 30);
     REQUIRE(civilian.GetMaxHealth() == 30);
@@ -197,4 +211,17 @@ TEST_CASE("Un civil a 30 PV, se blesse et meurt", "[civilian]") {
     civilian.TakeDamage(25);
     REQUIRE(civilian.GetHealth() == 0);
     REQUIRE_FALSE(civilian.IsAlive());
+}
+
+TEST_CASE("Un civil attend son premier pas, puis moveDelay entre deux pas", "[civilian]") {
+    auto civilian = Civilian{GridPos{0, 0}, Seconds{0.5f}};
+    REQUIRE_FALSE(civilian.IsReadyToMove());
+    civilian.Update(Seconds{0.5f});
+    REQUIRE(civilian.IsReadyToMove());
+
+    civilian.RestartMove();
+    civilian.Update(Seconds{0.5f});
+    REQUIRE_FALSE(civilian.IsReadyToMove());
+    civilian.Update(Civilian::moveDelay - Seconds{0.5f});
+    REQUIRE(civilian.IsReadyToMove());
 }

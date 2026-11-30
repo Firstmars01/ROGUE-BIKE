@@ -396,3 +396,91 @@ TEST_CASE("Une duree negative ne fait pas reculer le temps de survie", "[stats]"
     game.Update(Seconds{-5.0f});
     REQUIRE(game.GetStats().survivalTime == Seconds{1.0f});
 }
+
+// ----- Civils -----
+
+TEST_CASE("Un civil avance d'une case libre de sa salle a chaque pas", "[civilians]") {
+    auto game = Game{MakeArena(GridPos{1, 1}, {}, {GridPos{10, 2}}), GENERATE(range(0u, 50u))};
+    const auto& room = game.GetDungeon().rooms[1];
+    auto previous = game.GetCivilians()[0].GetPosition();
+    for (auto step = 0; step < 20; ++step) {
+        game.Update(Civilian::moveDelay);
+        const auto current = game.GetCivilians()[0].GetPosition();
+        REQUIRE(std::abs(current.x - previous.x) + std::abs(current.y - previous.y) == 1);
+        REQUIRE(room.Contains(current));
+        previous = current;
+    }
+}
+
+// Arène où le civil est coincé dans le coin (13,0) de la salle 1 (murs en (12,0) et (13,1)) :
+// il ne bouge jamais, ce qui rend les tests de dégâts prévisibles
+static Dungeon MakeCornerArena(const GridPos playerStart, const std::vector<EnemySpawn>& enemies) {
+    auto dungeon = MakeArena(playerStart, enemies, {GridPos{13, 0}});
+    dungeon.grid.SetTile(GridPos{12, 0}, TileType::Wall);
+    dungeon.grid.SetTile(GridPos{13, 1}, TileType::Wall);
+    return dungeon;
+}
+
+TEST_CASE("Les civils bloquent le joueur", "[civilians]") {
+    auto game = Game{MakeArena(GridPos{9, 2}, {}, {GridPos{10, 2}}), 1};
+    const auto reachable = game.PlayerReachableTiles();
+    REQUIRE(std::ranges::find(reachable, game.GetCivilians()[0].GetPosition()) == reachable.end());
+    REQUIRE_FALSE(game.TryMove(game.GetCivilians()[0].GetPosition()));
+}
+
+TEST_CASE("Tuer un civil rend 10 PV au joueur et compte dans les statistiques", "[civilians]") {
+    // Costaud en (10,3) : sa batte (rayon 2) touche le joueur en (12,1) mais pas le civil en (13,0)
+    auto game = Game{MakeCornerArena(GridPos{12, 1}, {EnemySpawn{GridPos{10, 3}, EnemyKind::Heavy}}), 1};
+    game.Update(Seconds{0.0f});
+    game.Update(batSwing.cooldown);
+    REQUIRE(game.GetPlayer().GetHealth() == 75);
+    REQUIRE(game.GetCivilians()[0].GetHealth() == 30);
+
+    REQUIRE(game.TryAttack(0, GridPos{13, 0}));    // coup de casque : 30 -> 5
+    REQUIRE(game.GetCivilians()[0].GetHealth() == 5);
+    REQUIRE(game.GetPlayer().GetHealth() == 75);
+    game.TakeStrikeEvents();
+
+    game.Update(helmetStrike.cooldown);
+    REQUIRE(game.TryAttack(0, GridPos{13, 0}));    // mort du civil : +10 PV
+    REQUIRE(game.GetCivilians().empty());
+    REQUIRE(game.GetPlayer().GetHealth() == 85);
+    REQUIRE(game.GetStats().civiliansKilled == 1);
+    REQUIRE(game.GetStats().damageDealt == 0);     // seuls les adversaires comptent
+
+    const auto events = game.TakeStrikeEvents();
+    REQUIRE(events.size() == 1);
+    REQUIRE(events[0].hits.size() == 1);
+    REQUIRE(events[0].hits[0].target == HitTarget::Civilian);
+    REQUIRE(events[0].hits[0].position == GridPos{13, 0});
+}
+
+TEST_CASE("Les frappes des adversaires blessent aussi les civils", "[civilians]") {
+    // Rapide en (12,1) : son couteau (rayon 1) touche le civil en (13,0) ; le joueur en (9,4) active la salle
+    auto game = Game{MakeCornerArena(GridPos{9, 4}, {EnemySpawn{GridPos{12, 1}, EnemyKind::Fast}}), 1};
+    game.Update(Seconds{0.0f});
+    game.Update(knifeStab.cooldown);
+    REQUIRE(game.GetCivilians()[0].GetHealth() == 22);
+    REQUIRE(game.GetPlayer().GetHealth() == 100);
+
+    const auto events = game.TakeStrikeEvents();
+    REQUIRE(events.size() == 1);
+    REQUIRE(events[0].hits.size() == 1);
+    REQUIRE(events[0].hits[0].target == HitTarget::Civilian);
+}
+
+TEST_CASE("Les adversaires ne sautent jamais sur un civil", "[civilians]") {
+    const auto seed = GENERATE(range(0u, 50u));
+    auto game = Game{MakeArena(GridPos{9, 1}, {EnemySpawn{GridPos{12, 4}, EnemyKind::Fast}},
+                               {GridPos{10, 3}, GridPos{11, 4}, GridPos{12, 2}}), seed};
+    game.Update(Seconds{0.0f});
+    for (auto round = 0; round < 10; ++round) {
+        game.Update(Seconds{0.4f});
+        for (const auto& civilian : game.GetCivilians()) {
+            for (const auto& enemy : game.GetEnemies()) {
+                REQUIRE_FALSE(enemy->GetPosition() == civilian.GetPosition());
+            }
+            REQUIRE_FALSE(civilian.GetPosition() == game.GetPlayer().GetPosition());
+        }
+    }
+}

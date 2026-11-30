@@ -448,7 +448,7 @@ namespace ui {
         }
         for (const auto& text : effects.GetDamageTexts()) {
             if (HasStarted(text.time)) {
-                const auto color = text.onPlayer ? playerDamageColor : enemyDamageColor;
+                const auto color = text.target == core::HitTarget::Player ? playerDamageColor : enemyDamageColor;
                 DrawShadowedText(std::format("-{}", text.amount), ScreenPos{text.start.x, text.start.y - RiseOf(text)},
                                  damageFontSize, WithOpacity(color, 1.0f - Progress(text.time)));
             }

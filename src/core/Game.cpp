@@ -5,6 +5,7 @@ import std;
 module core.game;
 
 import core.pathfinding;
+import core.wander;
 
 namespace core {
 
@@ -33,8 +34,10 @@ namespace core {
         for (const auto& spawn : this->dungeon.enemySpawns) {
             enemies.push_back(std::make_unique<Enemy>(spawn.position, spawn.kind));
         }
+        // Premier pas de chaque civil à un moment différent
+        auto firstStep = std::uniform_real_distribution<float>{0.0f, Civilian::moveDelay.count()};
         for (const auto& position : this->dungeon.civilianSpawns) {
-            civilians.emplace_back(position);
+            civilians.emplace_back(position, Seconds{firstStep(random)});
         }
     }
 
@@ -51,6 +54,7 @@ namespace core {
         if (boss) {
             UpdateHostile(*boss, elapsed);
         }
+        UpdateCivilians(elapsed);
         RemoveDead();
         if (!player.IsAlive()) {
             state = GameState::GameOver;
@@ -79,7 +83,7 @@ namespace core {
                 hostile.TakeDamage(attack.damage);
                 stats.damageDealt += healthBefore - hostile.GetHealth();
                 hostile.Activate();
-                event.hits.push_back(Hit{hostile.GetPosition(), attack.damage});
+                event.hits.push_back(Hit{hostile.GetPosition(), attack.damage, HitTarget::Hostile});
             }
         };
         for (auto& enemy : enemies) {
@@ -88,6 +92,7 @@ namespace core {
         if (boss) {
             strike(*boss);
         }
+        player.Heal(StrikeCivilians(area, attack.damage, event.hits) * civilianKillHeal);
         strikeEvents.push_back(std::move(event));
         RemoveDead();
         return true;
@@ -211,6 +216,9 @@ namespace core {
         for (const auto& enemy : enemies) {
             tiles.push_back(enemy->GetPosition());
         }
+        for (const auto& civilian : civilians) {
+            tiles.push_back(civilian.GetPosition());
+        }
         return tiles;
     }
 
@@ -241,11 +249,39 @@ namespace core {
             const auto healthBefore = player.GetHealth();
             player.TakeDamage(attack.damage);
             stats.damageTaken += healthBefore - player.GetHealth();
-            event.hits.push_back(Hit{player.GetPosition(), attack.damage});
+            event.hits.push_back(Hit{player.GetPosition(), attack.damage, HitTarget::Player});
         }
+        StrikeCivilians(event.area, attack.damage, event.hits);
         strikeEvents.push_back(std::move(event));
         hostile.Rearm();
         Jump(hostile);
+    }
+
+    void Game::UpdateCivilians(const Seconds elapsed) {
+        for (auto& civilian : civilians) {
+            civilian.Update(elapsed);
+            if (!civilian.IsReadyToMove() || !civilian.IsAlive()) {
+                continue;
+            }
+            // Un pas vers une case libre de sa salle (reste sur place s'il est bloqué)
+            if (const auto room = RoomOf(civilian.GetPosition())) {
+                civilian.SetPosition(ChooseWanderStep(dungeon.grid, dungeon.rooms[*room], civilian.GetPosition(),
+                                                      TilesTakenAround(civilian), random));
+            }
+            civilian.RestartMove();
+        }
+    }
+
+    int Game::StrikeCivilians(const std::vector<GridPos>& area, const int damage, std::vector<Hit>& hits) {
+        auto killed = 0;
+        for (auto& civilian : civilians) {
+            if (civilian.IsAlive() && Contains(area, civilian.GetPosition())) {
+                civilian.TakeDamage(damage);
+                hits.push_back(Hit{civilian.GetPosition(), damage, HitTarget::Civilian});
+                killed += civilian.IsAlive() ? 0 : 1;
+            }
+        }
+        return killed;
     }
 
     void Game::Jump(Hostile& hostile) {
@@ -314,11 +350,25 @@ namespace core {
         if (boss) {
             add(*boss);
         }
+        for (const auto& civilian : civilians) {
+            tiles.push_back(civilian.GetPosition());
+        }
+        return tiles;
+    }
+
+    std::vector<GridPos> Game::TilesTakenAround(const Civilian& self) const {
+        auto tiles = ObstacleTiles();
+        tiles.push_back(player.GetPosition());
+        // La case de self elle-même n'est pas un obstacle pour lui (il la quitte)
+        std::erase(tiles, self.GetPosition());
         return tiles;
     }
 
     void Game::RemoveDead() {
         stats.enemiesKilled += static_cast<int>(std::erase_if(enemies, [](const auto& enemy) { return !enemy->IsAlive(); }));
+        stats.civiliansKilled += static_cast<int>(std::erase_if(civilians, [](const Civilian& civilian) {
+            return !civilian.IsAlive();
+        }));
         if (boss && !boss->IsAlive()) {
             boss.reset();
             stats.bossDefeated = true;

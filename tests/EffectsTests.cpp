@@ -117,11 +117,11 @@ TEST_CASE("Les ondes se propagent depuis l'attaquant", "[effects]") {
 
 TEST_CASE("Une entite touchee clignote et affiche ses degats", "[effects]") {
     auto effects = Effects{origin, 1};
-    effects.Add(MakeEvent(helmetStrike, true, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25}}));
+    effects.Add(MakeEvent(helmetStrike, true, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25, HitTarget::Hostile}}));
 
     REQUIRE(effects.GetDamageTexts().size() == 1);
     REQUIRE(effects.GetDamageTexts()[0].amount == 25);
-    REQUIRE_FALSE(effects.GetDamageTexts()[0].onPlayer);
+    REQUIRE(effects.GetDamageTexts()[0].target == HitTarget::Hostile);
     REQUIRE(effects.IsFlashing(GridPos{2, 2}));
     REQUIRE_FALSE(effects.IsFlashing(GridPos{3, 2}));
 
@@ -135,13 +135,13 @@ TEST_CASE("Une entite touchee clignote et affiche ses degats", "[effects]") {
 
 TEST_CASE("Les degats recus par le joueur sont marques comme tels", "[effects]") {
     auto effects = Effects{origin, 1};
-    effects.Add(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, {GridPos{3, 2}}, {Hit{GridPos{3, 2}, 8}}));
-    REQUIRE(effects.GetDamageTexts()[0].onPlayer);
+    effects.Add(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, {GridPos{3, 2}}, {Hit{GridPos{3, 2}, 8, HitTarget::Player}}));
+    REQUIRE(effects.GetDamageTexts()[0].target == HitTarget::Player);
 }
 
 TEST_CASE("Les effets disparaissent une fois termines", "[effects]") {
     auto effects = Effects{origin, GENERATE(range(0u, 50u))};
-    effects.Add(MakeEvent(molotov, true, GridPos{2, 2}, GridPos{6, 2}, {GridPos{6, 2}}, {Hit{GridPos{6, 2}, 40}}));
+    effects.Add(MakeEvent(molotov, true, GridPos{2, 2}, GridPos{6, 2}, {GridPos{6, 2}}, {Hit{GridPos{6, 2}, 40, HitTarget::Hostile}}));
     REQUIRE_FALSE(effects.IsEmpty());
 
     effects.Update(Seconds{-5.0f});   // durée négative ignorée
