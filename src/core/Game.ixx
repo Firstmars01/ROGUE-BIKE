@@ -19,6 +19,22 @@ export namespace core {
         GameOver   // Le joueur n'a plus de PV : plus rien ne bouge
     };
 
+    // Entité touchée par une frappe
+    struct Hit {
+        GridPos position;   // Position de l'entité touchée (case en haut à gauche pour le boss)
+        int damage;         // Dégâts reçus
+    };
+
+    // Frappe qui vient d'avoir lieu (données pour les effets visuels de l'interface)
+    struct StrikeEvent {
+        Attack attack;                 // Attaque utilisée
+        bool byPlayer;                 // true : attaque du joueur ; false : frappe d'un adversaire
+        GridPos origin;                // Position de l'attaquant
+        GridPos target;                // Case visée (origin pour une attaque centrée sur l'attaquant)
+        std::vector<GridPos> area;     // Cases touchées
+        std::vector<Hit> hits;         // Entités qui ont perdu des PV
+    };
+
     // Partie : possède l'étage, le joueur, les ennemis et le boss
     class Game {
     public:
@@ -79,6 +95,10 @@ export namespace core {
         // Renvoie les cases que des adversaires actifs frapperont dans moins de warning
         std::vector<GridPos> ImminentStrikeTiles(const Seconds warning) const;
 
+        // Renvoie les frappes survenues depuis le dernier appel et vide la liste
+        // (à appeler à chaque image pour que la liste ne grossisse pas)
+        std::vector<StrikeEvent> TakeStrikeEvents();
+
     private:
         // Renvoie l'index de la salle qui contient pos, ou std::nullopt (couloir)
         std::optional<std::size_t> RoomOf(const GridPos pos) const;
@@ -109,6 +129,7 @@ export namespace core {
         std::optional<Boss> boss;
         GameState state{GameState::Playing};
         std::mt19937 random;
+        std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface
     };
 
 }

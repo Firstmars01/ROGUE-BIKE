@@ -6,9 +6,11 @@ import std;
 export module ui.application;
 
 import core.grid;
+import core.attacks;
 import core.game;
 import ui.window;
 import ui.renderer;
+import ui.effects;
 
 export namespace ui {
 
@@ -19,7 +21,7 @@ export namespace ui {
         // Lève std::runtime_error si la fenêtre ou un sprite ne peut pas être chargé.
         Application();
 
-        // Boucle principale jusqu'à la fermeture de la fenêtre
+        // Boucle principale jusqu'à la fermeture de la fenêtre : entrées, partie, effets des frappes, dessin
         void Run();
 
     private:
@@ -34,6 +36,9 @@ export namespace ui {
         // sinon la case sous la souris (std::nullopt s'il n'y en a pas)
         std::optional<core::GridPos> AttackTarget() const;
 
+        // Fait avancer la partie de elapsed, puis crée les effets de ses nouvelles frappes et les fait vieillir
+        void Update(const core::Seconds elapsed);
+
         // Dessine la partie, la barre d'attaques et l'aide
         void Draw() const;
 
@@ -45,6 +50,7 @@ export namespace ui {
         std::uint32_t seed;
         core::Game game;
         Renderer renderer;
+        Effects effects;                                  // Créé après le renderer (a besoin de son origine)
         std::optional<core::GridPos> hoveredTile;        // Case praticable sous la souris
         std::optional<std::size_t> hoveredButton;        // Bouton d'attaque sous la souris
         std::optional<std::size_t> selectedAttack;       // Attaque en cours de visée

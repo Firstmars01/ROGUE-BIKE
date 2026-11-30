@@ -9,6 +9,7 @@ import core.grid;
 import core.dungeonGenerator;
 import core.entities;
 import ui.isoMath;
+import ui.effects;
 
 export namespace ui {
 
@@ -23,6 +24,7 @@ export namespace ui {
         const std::vector<core::GridPos>& attackArea;       // Zone touchée par l'attaque visée (rouge vif)
         const std::vector<core::GridPos>& dangerTiles;      // Frappes imminentes des adversaires (rouge)
         std::optional<core::GridPos> hoveredTile;           // Case praticable sous la souris
+        const Effects& effects;                             // Effets des attaques en cours
     };
 
     // Dessine un étage centré dans la fenêtre
@@ -45,7 +47,8 @@ export namespace ui {
         // immeubles (transparents s'ils cachent une entité ou la case visée) ou trottoirs (murs),
         // plaque d'égout (départ), métro (sortie), quadrillage, surcouches de la scène (déplacement,
         // visée, zones de frappe, survol), personnages (motard, grisé s'il est immobilisé ; voyous en trottinette
-        // ou en rollers ; boss cycliste sur ses 2x2 cases), barres de vie et compteurs de frappe.
+        // ou en rollers ; boss cycliste sur ses 2x2 cases ; rouge quand ils clignotent après un coup),
+        // barres de vie et compteurs de frappe, puis effets des attaques et chiffres de dégâts par-dessus.
         // Le joueur regarde vers la case visée, les adversaires vers le joueur.
         // À appeler entre Window::BeginFrame() et Window::EndFrame().
         void DrawScene(const SceneView& scene) const;
@@ -63,6 +66,9 @@ export namespace ui {
         // Renvoie le palier de zoom actuel
         int GetZoom() const noexcept;
 
+        // Renvoie le centre de la case (0, 0) dans le monde (sert à placer les effets)
+        ScreenPos GetOrigin() const noexcept;
+
         // Renvoie la case située sous le point screen (coordonnées du canevas), en tenant compte du zoom ;
         // focus : case suivie par la caméra (le joueur). Le résultat peut être hors de la carte.
         core::GridPos CellAt(const ScreenPos screen, const core::GridPos focus) const noexcept;
@@ -76,6 +82,9 @@ export namespace ui {
 
         // Dessine la scène en coordonnées du monde (appelée entre BeginMode2D et EndMode2D)
         void DrawWorld(const SceneView& scene) const;
+
+        // Dessine les particules puis les chiffres de dégâts de effects (en coordonnées du monde)
+        void DrawEffects(const Effects& effects) const;
 
         ScreenPos origin{};
         ScreenPos screenCenter{};

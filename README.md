@@ -25,7 +25,7 @@ Le joueur, un motard, parcourt des quartiers générés procéduralement (places
 │   └── catch2.cmake        # Téléchargement de Catch2 v3.7.0
 ├── assets/sprites/         # Sprites pixel art isométriques (copiés à côté de l'exécutable au build)
 ├── tools/
-│   └── GenerateSprites.py  # Script Python (Pillow) qui régénère les sprites (décor et personnages)
+│   └── GenerateSprites.py  # Script Python (Pillow) qui régénère les sprites (décor, personnages, effets)
 ├── src/
 │   ├── core/               # Bibliothèque rogueCore : logique du jeu, SANS dépendance graphique
 │   │   ├── Config.ixx                                  # core.config : fenêtre, taille de carte, graine
@@ -38,6 +38,7 @@ Le joueur, un motard, parcourt des quartiers générés procéduralement (places
 │   │   └── Game.ixx / Game.cpp                         # core.game : règles d'une partie en temps réel
 │   ├── ui/                 # Bibliothèque rogueUi : affichage et entrées (seule partie qui utilise raylib)
 │   │   ├── IsoMath.ixx                       # ui.isoMath : projection grille <-> écran, caméra (constexpr)
+│   │   ├── Effects.ixx / Effects.cpp         # ui.effects : effets des attaques (logique pure, sans raylib)
 │   │   ├── Window.ixx / Window.cpp           # ui.window : fenêtre RAII + canevas virtuel 1920x1080
 │   │   ├── Renderer.ixx / Renderer.cpp       # ui.renderer : sprites (RAII), ordre du peintre, repères, surcouches
 │   │   ├── Hud.ixx / Hud.cpp                 # ui.hud : barre des attaques (boutons, cooldowns)
@@ -51,6 +52,7 @@ Le joueur, un motard, parcourt des quartiers générés procéduralement (places
     ├── EntitiesTests.cpp
     ├── DungeonGeneratorTests.cpp
     ├── IsoMathTests.cpp
+    ├── EffectsTests.cpp
     └── GameTests.cpp
 ```
 
@@ -155,9 +157,26 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 - Orientation : le joueur regarde vers la case sous la souris, les adversaires se tournent vers le joueur (sprite retourné horizontalement).
 - Une attaque à distance ne peut jamais viser la case du joueur ; une attaque de portée 0 ne vise que lui.
 
+### Effets des attaques (module `ui.effects`)
+
+`core::Game` enregistre chaque frappe (attaque, attaquant, case visée, zone, entités touchées et dégâts) dans un `StrikeEvent`. À chaque image, `ui::Application` les récupère avec `TakeStrikeEvents()` et les transforme en effets. `core` ne sait rien de l'affichage.
+
+| Attaque | Effet | Durée |
+|---|---|---|
+| Coup de casque | Étoile d'impact qui grossit, étincelles projetées | 0,3 à 0,4 s |
+| Klaxon | Onde bleue sur chaque case, propagée depuis le joueur (0,1 s par case) | environ 0,65 s |
+| Cocktail | Bouteille lancée en cloche (0,4 s), puis flammes sur la croix, braises et fumée | flammes pendant l'immobilisation (2 s) |
+| Couteau | Entaille blanche sur chaque case | 0,25 s |
+| Batte | Choc au sol et poussière, propagés depuis le voyou | environ 0,5 s |
+| Onde de choc (boss) | Onde orange sur chaque case et poussière, propagées depuis le boss | environ 0,8 s |
+
+- Chaque entité touchée clignote en rouge (0,3 s) et un chiffre de dégâts monte au-dessus d'elle en s'effaçant : jaune sur un adversaire, rouge sur le joueur. Il apparaît quand l'effet atteint sa case (arrivée du cocktail, passage de l'onde).
+- Sprites `fx_*.png` générés par `tools/GenerateSprites.py`. Particules : trajectoire calculée (`départ + vitesse × t + gravité × t² / 2`), taille et opacité selon l'avancement ; fonctions `constexpr` testées sans raylib.
+- Les effets sont purement visuels : les dégâts sont appliqués par `core` au moment de la frappe.
+
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis et du boss, reproductibilité.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts.
 
 ## Conventions de code
 
@@ -178,6 +197,7 @@ Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du 
 - Fenêtre raylib et canevas gérés par `ui::Window` (RAII, non copiable) : créés avant les textures, détruits après elles, canevas libéré avant la fermeture du contexte graphique.
 - Les erreurs fatales sont attrapées dans `main` et affichées avec un message court, sans détail interne.
 - Accès à la grille avec vérification des bornes (`std::optional`) pour éviter les dépassements mémoire.
+- Effets visuels bornés : `TakeStrikeEvents()` vide la liste des frappes à chaque lecture, et chaque effet est retiré dès qu'il est terminé (pas d'accumulation en mémoire). Une durée négative est ignorée.
 - Valeurs invalides (dimensions de grille, de carte ou de salle, PV ou attaque ≤ 0, génération impossible) refusées par une exception dédiée `core::GameException`.
 - Les PV ne deviennent jamais négatifs et des dégâts négatifs sont ignorés.
 - Les déplacements sont validés dans `core` (portée, murs, obstacles), jamais seulement dans l'interface.

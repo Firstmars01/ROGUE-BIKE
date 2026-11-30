@@ -20,8 +20,19 @@ export namespace core {
         Square   // Carré : toutes les cases à au plus radius cases (diagonales comprises)
     };
 
+    // Identité d'une attaque (permet à l'interface de choisir son effet visuel)
+    enum class AttackId {
+        HelmetStrike,
+        HornBlast,
+        Molotov,
+        KnifeStab,
+        BatSwing,
+        Shockwave
+    };
+
     // Caractéristiques d'une attaque (données seulement)
     struct Attack {
+        AttackId id;             // Identité de l'attaque
         std::string_view name;   // Nom affiché (sans accents : police raylib)
         int damage;              // Dégâts infligés à chaque cible de la zone
         int range;               // Distance maximale de la case visée (0 = centrée sur l'attaquant)
@@ -32,14 +43,14 @@ export namespace core {
     };
 
     // Attaques du joueur
-    inline constexpr Attack helmetStrike{"Coup de casque", 25, 1, AreaShape::Single, 0, Seconds{0.5f}, Seconds{1.0f}};
-    inline constexpr Attack hornBlast{"Klaxon", 20, 0, AreaShape::Square, 2, Seconds{3.0f}, Seconds{1.5f}};
-    inline constexpr Attack molotov{"Cocktail", 40, 5, AreaShape::Cross, 1, Seconds{5.0f}, Seconds{2.0f}};
+    inline constexpr Attack helmetStrike{AttackId::HelmetStrike, "Coup de casque", 25, 1, AreaShape::Single, 0, Seconds{0.5f}, Seconds{1.0f}};
+    inline constexpr Attack hornBlast{AttackId::HornBlast, "Klaxon", 20, 0, AreaShape::Square, 2, Seconds{3.0f}, Seconds{1.5f}};
+    inline constexpr Attack molotov{AttackId::Molotov, "Cocktail", 40, 5, AreaShape::Cross, 1, Seconds{5.0f}, Seconds{2.0f}};
 
     // Attaques des ennemis (toujours centrées sur eux) et du boss
-    inline constexpr Attack knifeStab{"Couteau", 8, 0, AreaShape::Square, 1, Seconds{2.0f}, Seconds{0.0f}};
-    inline constexpr Attack batSwing{"Batte", 25, 0, AreaShape::Square, 2, Seconds{5.0f}, Seconds{0.0f}};
-    inline constexpr Attack shockwave{"Onde de choc", 40, 0, AreaShape::Square, 3, Seconds{4.0f}, Seconds{0.0f}};
+    inline constexpr Attack knifeStab{AttackId::KnifeStab, "Couteau", 8, 0, AreaShape::Square, 1, Seconds{2.0f}, Seconds{0.0f}};
+    inline constexpr Attack batSwing{AttackId::BatSwing, "Batte", 25, 0, AreaShape::Square, 2, Seconds{5.0f}, Seconds{0.0f}};
+    inline constexpr Attack shockwave{AttackId::Shockwave, "Onde de choc", 40, 0, AreaShape::Square, 3, Seconds{4.0f}, Seconds{0.0f}};
 
     // Renvoie la distance entre a et b en cases, diagonales comprises (distance de Tchebychev)
     int ChebyshevDistance(const GridPos a, const GridPos b) noexcept;

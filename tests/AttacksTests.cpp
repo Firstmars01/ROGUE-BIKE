@@ -26,7 +26,7 @@ static bool Contains(const std::vector<GridPos>& tiles, const GridPos pos) {
 
 // Attaque de test : seules la forme et la taille comptent pour les zones
 static Attack MakeArea(const AreaShape shape, const int radius) {
-    return Attack{"Test", 1, 0, shape, radius, Seconds{1.0f}, Seconds{0.0f}};
+    return Attack{AttackId::HelmetStrike, "Test", 1, 0, shape, radius, Seconds{1.0f}, Seconds{0.0f}};
 }
 
 TEST_CASE("ChebyshevDistance compte les diagonales comme un pas", "[attacks]") {

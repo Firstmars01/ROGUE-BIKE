@@ -67,10 +67,12 @@ namespace core {
 
         // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
         const auto& attack = Player::attacks[attackIndex];
-        const auto strike = [&area, &attack](Hostile& hostile) {
+        auto event = StrikeEvent{attack, true, player.GetPosition(), target, area, {}};
+        const auto strike = [&area, &attack, &event](Hostile& hostile) {
             if (IsHit(hostile, area)) {
                 hostile.TakeDamage(attack.damage);
                 hostile.Activate();
+                event.hits.push_back(Hit{hostile.GetPosition(), attack.damage});
             }
         };
         for (auto& enemy : enemies) {
@@ -79,6 +81,7 @@ namespace core {
         if (boss) {
             strike(*boss);
         }
+        strikeEvents.push_back(std::move(event));
         RemoveDead();
         return true;
     }
@@ -175,7 +178,11 @@ namespace core {
         return tiles;
     }
 
-    std::optional<std::size_t> Game::RoomOf(const GridPos pos) const {
+    std::vector<StrikeEvent> Game::TakeStrikeEvents() {
+        return std::exchange(strikeEvents, {});
+    }
+
+        std::optional<std::size_t> Game::RoomOf(const GridPos pos) const {
         for (auto index = std::size_t{0}; index < dungeon.rooms.size(); ++index) {
             if (dungeon.rooms[index].Contains(pos)) {
                 return index;
@@ -212,9 +219,14 @@ namespace core {
         if (!hostile.IsReadyToStrike()) {
             return;
         }
-        if (Contains(StrikeArea(hostile), player.GetPosition())) {
-            player.TakeDamage(hostile.GetAttackType().damage);
+        const auto& attack = hostile.GetAttackType();
+        const auto origin = hostile.GetPosition();
+        auto event = StrikeEvent{attack, false, origin, origin, StrikeArea(hostile), {}};
+        if (Contains(event.area, player.GetPosition())) {
+            player.TakeDamage(attack.damage);
+            event.hits.push_back(Hit{player.GetPosition(), attack.damage});
         }
+        strikeEvents.push_back(std::move(event));
         hostile.Rearm();
         Jump(hostile);
     }

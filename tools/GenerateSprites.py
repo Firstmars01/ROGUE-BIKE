@@ -1,9 +1,11 @@
 # Générateur des sprites pixel art isométriques de Rogue Bike (tuiles 32x16).
 # Produit des PNG transparents dans assets/sprites/ : sol (asphalte, pavés), trottoir,
 # plaque d'égout (départ), bouche de métro (arrivée), 3 variantes d'immeubles et les personnages
-# (motard, voyou en trottinette, voyou en rollers, boss cycliste). Usage : python tools/GenerateSprites.py
+# (motard, voyou en trottinette, voyou en rollers, boss cycliste), ainsi que les effets des attaques
+# (fichiers fx_*.png : impact, ondes, entaille, choc, cocktail, flamme, particules). Usage : python tools/GenerateSprites.py
 # Dépendance : Pillow (pip install pillow). Les PNG générés sont versionnés : ce script
 # ne sert qu'à les régénérer ou les modifier.
+import math
 import random
 from pathlib import Path
 
@@ -345,6 +347,105 @@ def make_boss():
     image.save(OUTPUT_DIR / "boss.png")
 
 
+# ----- Effets des attaques (dessinés centrés, transparents) -----
+
+def new_effect(width, height):
+    """Image transparente width x height et son outil de dessin."""
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    return image, ImageDraw.Draw(image)
+
+
+def star_points(cx, cy, outer, inner, count, flatten=1.0):
+    """Sommets d'une étoile à count branches (aplatie verticalement par flatten)."""
+    points = []
+    for index in range(count * 2):
+        radius = outer if index % 2 == 0 else inner
+        angle = math.pi * index / count - math.pi / 2
+        points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle) * flatten))
+    return points
+
+
+def make_impact():
+    """Coup de casque : étoile d'impact jaune à cœur blanc."""
+    image, draw = new_effect(16, 16)
+    draw.polygon(star_points(7.5, 7.5, 7.5, 3, 8), fill=(255, 200, 60, 255), outline=(200, 110, 30, 255))
+    draw.polygon(star_points(7.5, 7.5, 4, 1.5, 8), fill=(255, 250, 220, 255))
+    image.save(OUTPUT_DIR / "fx_impact.png")
+
+
+def make_ring(name, outer_color, inner_color, width):
+    """Onde au sol : ellipse (forme d'une case) au contour épais et à la lisière claire."""
+    image, draw = new_effect(32, 16)
+    draw.ellipse((0, 0, 31, 15), outline=outer_color, width=width)
+    draw.ellipse((width, width, 31 - width, 15 - width), outline=inner_color, width=1)
+    image.save(OUTPUT_DIR / name)
+
+
+def make_slash():
+    """Couteau : deux entailles blanches en arc."""
+    image, draw = new_effect(16, 16)
+    draw.arc((1, 1, 15, 15), 200, 330, fill=(235, 235, 245, 255), width=2)
+    draw.arc((4, 4, 14, 14), 210, 320, fill=(190, 200, 220, 255), width=1)
+    image.save(OUTPUT_DIR / "fx_slash.png")
+
+
+def make_smash():
+    """Batte : choc au sol aplati, orange et brun."""
+    image, draw = new_effect(24, 12)
+    draw.polygon(star_points(11.5, 5.5, 11.5, 4, 7, 0.5), fill=(230, 150, 60, 255), outline=(110, 70, 40, 255))
+    draw.polygon(star_points(11.5, 5.5, 5, 2, 7, 0.5), fill=(255, 230, 150, 255))
+    image.save(OUTPUT_DIR / "fx_smash.png")
+
+
+def make_bottle():
+    """Cocktail : bouteille verte et mèche enflammée."""
+    image, draw = new_effect(6, 12)
+    draw.rectangle((1, 5, 4, 11), fill=(60, 140, 70, 255), outline=(20, 50, 25, 255))
+    draw.rectangle((2, 3, 3, 4), fill=(60, 140, 70, 255))
+    draw.point((2, 6), fill=(170, 230, 170, 255))
+    draw.rectangle((2, 1, 3, 2), fill=(230, 220, 200, 255))
+    draw.point((2, 0), fill=(255, 140, 30, 255))
+    draw.point((3, 0), fill=(255, 220, 60, 255))
+    image.save(OUTPUT_DIR / "fx_bottle.png")
+
+
+def make_flame(rng):
+    """Flamme au sol : couches rouge, orange et jaune aux bords irréguliers."""
+    image, draw = new_effect(16, 20)
+    layers = ((7.5, 19, (200, 40, 20, 230)), (5.5, 14, (250, 120, 30, 240)), (3.5, 9, (255, 220, 80, 255)))
+    for half_width, height, color in layers:
+        top = 19 - height
+        points = [(7.5 - half_width, 19), (7.5 - half_width * 0.6, top + height * 0.4),
+                  (7.5 + rng.uniform(-1.5, 1.5), top), (7.5 + half_width * 0.6, top + height * 0.5),
+                  (7.5 + half_width, 19)]
+        draw.polygon(points, fill=color)
+    image.save(OUTPUT_DIR / "fx_flame.png")
+
+
+def make_dot(name, size, color, core_color=None):
+    """Petite particule ronde (étincelle, braise, poussière, fumée)."""
+    image, draw = new_effect(size, size)
+    draw.ellipse((0, 0, size - 1, size - 1), fill=color)
+    if core_color is not None and size >= 3:
+        draw.point((size // 2, size // 2), fill=core_color)
+    image.save(OUTPUT_DIR / name)
+
+
+def make_effects():
+    """Génère tous les sprites d'effets."""
+    make_impact()
+    make_ring("fx_ring.png", (150, 210, 255, 255), (235, 250, 255, 255), 2)
+    make_ring("fx_shock.png", (255, 140, 40, 255), (255, 225, 130, 255), 3)
+    make_slash()
+    make_smash()
+    make_bottle()
+    make_flame(random.Random(21))
+    make_dot("fx_spark.png", 3, (255, 220, 90, 255), (255, 255, 230, 255))
+    make_dot("fx_ember.png", 2, (255, 130, 30, 255))
+    make_dot("fx_dust.png", 6, (170, 155, 130, 160))
+    make_dot("fx_smoke.png", 8, (90, 90, 95, 150))
+
+
 def main():
     """Génère tous les sprites."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -360,6 +461,7 @@ def main():
     make_building("building_brick.png", (150, 72, 56), "brick", 11)
     make_building("building_concrete.png", (142, 142, 138), "concrete", 12)
     make_building("building_stucco.png", (204, 182, 140), "stucco", 13)
+    make_effects()
     print(f"Sprites générés dans {OUTPUT_DIR}")
 
 

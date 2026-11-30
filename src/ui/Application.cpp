@@ -6,7 +6,6 @@ import std;
 module ui.application;
 
 import core.config;
-import core.attacks;
 import core.entities;
 import ui.hud;
 
@@ -26,12 +25,13 @@ namespace ui {
         : window{core::windowWidth, core::windowHeight, core::windowTitle, core::targetFps},
           seed{core::dungeonSeed},
           game{core::dungeonSeed, core::mapWidth, core::mapHeight},
-          renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()} {}
+          renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()},
+          effects{renderer.GetOrigin(), core::dungeonSeed} {}
 
     void Application::Run() {
         while (!window.ShouldClose()) {
             HandleInput();
-            game.Update(core::Seconds{GetFrameTime()});
+            Update(core::Seconds{GetFrameTime()});
             window.BeginFrame();
             Draw();
             window.EndFrame();
@@ -75,11 +75,21 @@ namespace ui {
         if (IsKeyPressed(KEY_R)) {
             ++seed;
             game = core::Game{seed, core::mapWidth, core::mapHeight};
+            effects.Clear();
             selectedAttack.reset();
         }
     }
 
-    void Application::ToggleAttack(const std::size_t index) {
+    void Application::Update(const core::Seconds elapsed) {
+        game.Update(elapsed);
+        // Les frappes de cette image (joueur et adversaires) deviennent des effets
+        for (const auto& event : game.TakeStrikeEvents()) {
+            effects.Add(event);
+        }
+        effects.Update(elapsed);
+    }
+
+        void Application::ToggleAttack(const std::size_t index) {
         selectedAttack = selectedAttack == index ? std::nullopt : std::optional{index};
     }
 
@@ -105,7 +115,7 @@ namespace ui {
         const auto dangerTiles = game.ImminentStrikeTiles(dangerWarning);
 
         renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), game.GetEnemies(), game.GetBoss(),
-                                     reachableTiles, attackTargets, attackArea, dangerTiles, hoveredTile});
+                                     reachableTiles, attackTargets, attackArea, dangerTiles, hoveredTile, effects});
         DrawAttackBar(game.GetPlayer(), selectedAttack);
 
         // Sans accents : la police par défaut de raylib ne les gère pas

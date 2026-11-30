@@ -1,5 +1,5 @@
 // Tests unitaires du module core.game : activation des adversaires, frappes, murs, attaques du joueur,
-// retrait des morts, combat, immobilisation et fin de partie.
+// retrait des morts, combat, immobilisation, fin de partie et frappes transmises à l'interface.
 #include <catch2/catch_all.hpp>
 #include <vector>
 
@@ -294,4 +294,54 @@ TEST_CASE("ImminentStrikeTiles n'annonce que les frappes proches d'adversaires a
     const auto danger = game.ImminentStrikeTiles(Seconds{1.0f});
     REQUIRE(danger == game.StrikeArea(*game.GetEnemies()[0]));
     REQUIRE(danger.size() == 9);
+}
+
+TEST_CASE("Une attaque du joueur produit une frappe avec ses cibles touchees", "[events]") {
+    auto game = Game{MakeArena(GridPos{10, 2}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Fast},
+                                                 EnemySpawn{GridPos{13, 2}, EnemyKind::Fast}}), 1};
+    REQUIRE(game.TakeStrikeEvents().empty());
+
+    REQUIRE(game.TryAttack(1, GridPos{10, 2}));   // klaxon : seul l'ennemi en (11,2) est dans la zone
+    const auto events = game.TakeStrikeEvents();
+    REQUIRE(events.size() == 1);
+    REQUIRE(events[0].attack.id == AttackId::HornBlast);
+    REQUIRE(events[0].byPlayer);
+    REQUIRE(events[0].origin == GridPos{10, 2});
+    REQUIRE(events[0].area == game.AttackArea(1, GridPos{10, 2}));
+    REQUIRE(events[0].hits.size() == 1);
+    REQUIRE(events[0].hits[0].position == GridPos{11, 2});
+    REQUIRE(events[0].hits[0].damage == 20);
+
+    REQUIRE(game.TakeStrikeEvents().empty());     // la liste est vidée à la lecture
+}
+
+TEST_CASE("Une attaque refusee ne produit aucune frappe", "[events]") {
+    auto game = Game{MakeArena(GridPos{5, 2}, {}), 1};
+    REQUIRE_FALSE(game.TryAttack(0, GridPos{11, 2}));
+    REQUIRE(game.TakeStrikeEvents().empty());
+}
+
+TEST_CASE("La frappe d'un adversaire est transmise, qu'elle touche le joueur ou non", "[events]") {
+    SECTION("Joueur touché") {
+        auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Fast}}), 1};
+        game.Update(Seconds{0.0f});
+        game.Update(Seconds{2.0f});
+        const auto events = game.TakeStrikeEvents();
+        REQUIRE(events.size() == 1);
+        REQUIRE(events[0].attack.id == AttackId::KnifeStab);
+        REQUIRE_FALSE(events[0].byPlayer);
+        REQUIRE(events[0].origin == GridPos{11, 2});   // position avant le saut
+        REQUIRE(events[0].hits.size() == 1);
+        REQUIRE(events[0].hits[0].position == GridPos{10, 1});
+        REQUIRE(events[0].hits[0].damage == 8);
+    }
+    SECTION("Joueur épargné") {
+        auto game = Game{MakeArena(GridPos{8, 4}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Fast}}), 1};
+        game.Update(Seconds{0.0f});
+        game.Update(Seconds{2.0f});
+        const auto events = game.TakeStrikeEvents();
+        REQUIRE(events.size() == 1);
+        REQUIRE_FALSE(events[0].area.empty());
+        REQUIRE(events[0].hits.empty());
+    }
 }

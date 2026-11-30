@@ -1,0 +1,156 @@
+// Tests unitaires du module ui.effects : durées de vie, trajectoires, recettes des attaques,
+// chiffres de dégâts et clignotements (logique pure, sans raylib).
+#include <catch2/catch_all.hpp>
+#include <vector>
+
+import core.grid;
+import core.attacks;
+import core.game;
+import ui.isoMath;
+import ui.effects;
+
+using namespace core;
+using namespace ui;
+
+namespace {
+    constexpr auto origin = ScreenPos{500.0f, 100.0f};
+
+    // Frappe de attack depuis from vers target, sur area, avec les entités touchées hits
+    StrikeEvent MakeEvent(const Attack& attack, const bool byPlayer, const GridPos from, const GridPos target,
+                          const std::vector<GridPos>& area, const std::vector<Hit>& hits = {}) {
+        return StrikeEvent{attack, byPlayer, from, target, area, hits};
+    }
+
+    // Compte les particules de effects qui utilisent sprite
+    auto CountSprite(const Effects& effects, const EffectSprite sprite) {
+        return std::ranges::count_if(effects.GetParticles(), [sprite](const Particle& p) { return p.sprite == sprite; });
+    }
+}
+
+TEST_CASE("Lifetime : delai, avancement et fin", "[effects]") {
+    constexpr auto time = Lifetime{Seconds{0.5f}, Seconds{1.0f}, Seconds{1.0f}};
+    STATIC_REQUIRE(HasStarted(time));
+    STATIC_REQUIRE_FALSE(IsOver(time));
+    STATIC_REQUIRE(Progress(time) == 0.5f);
+    STATIC_REQUIRE_FALSE(HasStarted(Lifetime{Seconds{0.5f}, Seconds{1.0f}, Seconds{0.2f}}));
+    STATIC_REQUIRE(Progress(Lifetime{Seconds{0.5f}, Seconds{1.0f}, Seconds{0.2f}}) == 0.0f);
+    STATIC_REQUIRE(IsOver(Lifetime{Seconds{0.5f}, Seconds{1.0f}, Seconds{1.5f}}));
+    STATIC_REQUIRE(Progress(Lifetime{Seconds{0.0f}, Seconds{0.0f}}) == 1.0f);
+}
+
+TEST_CASE("Une particule suit une trajectoire avec gravite", "[effects]") {
+    constexpr auto particle = Particle{EffectSprite::Spark, ScreenPos{10.0f, 20.0f}, ScreenPos{4.0f, -10.0f}, 20.0f,
+                                       Lifetime{Seconds{0.0f}, Seconds{5.0f}, Seconds{2.0f}}};
+    // x = 10 + 4 * 2 ; y = 20 - 10 * 2 + 20 * 4 / 2
+    STATIC_REQUIRE(PositionOf(particle) == ScreenPos{18.0f, 40.0f});
+}
+
+TEST_CASE("Les ondes grossissent et s'effacent, les flammes durent puis s'eteignent", "[effects]") {
+    constexpr auto ring = Particle{EffectSprite::Ring, {}, {}, 0.0f, Lifetime{Seconds{0.0f}, Seconds{1.0f}, Seconds{0.5f}}};
+    STATIC_REQUIRE(ScaleOf(ring) == 1.0f);
+    STATIC_REQUIRE(OpacityOf(ring) == 0.5f);
+    constexpr auto flame = Particle{EffectSprite::Flame, {}, {}, 0.0f, Lifetime{Seconds{0.0f}, Seconds{2.0f}, Seconds{1.0f}}};
+    STATIC_REQUIRE(OpacityOf(flame) == 1.0f);
+    STATIC_REQUIRE(OpacityOf(Particle{EffectSprite::Flame, {}, {}, 0.0f, Lifetime{Seconds{0.0f}, Seconds{2.0f}, Seconds{2.0f}}}) == 0.0f);
+    STATIC_REQUIRE(ScaleOf(flame) == 1.0f);
+}
+
+TEST_CASE("Chaque attaque cree ses propres effets", "[effects]") {
+    const auto area = std::vector<GridPos>{GridPos{2, 2}, GridPos{3, 2}};
+    auto effects = Effects{origin, GENERATE(range(0u, 50u))};
+
+    SECTION("Coup de casque : impact et étincelles") {
+        effects.Add(MakeEvent(helmetStrike, true, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}));
+        REQUIRE(CountSprite(effects, EffectSprite::Impact) == 1);
+        REQUIRE(CountSprite(effects, EffectSprite::Spark) == 6);
+    }
+    SECTION("Klaxon : une onde par case") {
+        effects.Add(MakeEvent(hornBlast, true, GridPos{2, 2}, GridPos{2, 2}, area));
+        REQUIRE(CountSprite(effects, EffectSprite::Ring) == 2);
+    }
+    SECTION("Couteau, batte et onde de choc") {
+        effects.Add(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, area));
+        effects.Add(MakeEvent(batSwing, false, GridPos{2, 2}, GridPos{2, 2}, area));
+        effects.Add(MakeEvent(shockwave, false, GridPos{2, 2}, GridPos{2, 2}, area));
+        REQUIRE(CountSprite(effects, EffectSprite::Slash) == 2);
+        REQUIRE(CountSprite(effects, EffectSprite::Smash) == 2);
+        REQUIRE(CountSprite(effects, EffectSprite::Shock) == 2);
+        REQUIRE(CountSprite(effects, EffectSprite::Dust) == 6);
+    }
+}
+
+TEST_CASE("Le cocktail vole jusqu'a la case visee puis brule pendant l'immobilisation", "[effects]") {
+    auto effects = Effects{origin, GENERATE(range(0u, 50u))};
+    const auto target = GridPos{6, 2};
+    effects.Add(MakeEvent(molotov, true, GridPos{2, 2}, target, {target, GridPos{7, 2}}));
+
+    const auto& bottle = effects.GetParticles().front();
+    REQUIRE(bottle.sprite == EffectSprite::Bottle);
+    auto landed = bottle;
+    landed.time.age = Effects::molotovFlight;
+    const auto end = PositionOf(landed);
+    const auto expected = GridToScreen(target, origin);
+    REQUIRE(std::abs(end.x - expected.x) < 0.01f);
+    REQUIRE(std::abs(end.y - expected.y) < 0.01f);
+
+    REQUIRE(CountSprite(effects, EffectSprite::Flame) == 2);
+    for (const auto& particle : effects.GetParticles()) {
+        if (particle.sprite == EffectSprite::Flame) {
+            REQUIRE(particle.time.delay == Effects::molotovFlight);
+            REQUIRE(particle.time.duration == molotov.lockDuration);
+        }
+        if (particle.sprite == EffectSprite::Ember || particle.sprite == EffectSprite::Smoke) {
+            // Braises et fumée seulement pendant que les flammes brûlent
+            REQUIRE(particle.time.delay >= Effects::molotovFlight);
+            REQUIRE(particle.time.delay + particle.time.duration <= Effects::molotovFlight + molotov.lockDuration + Seconds{0.61f});
+        }
+    }
+}
+
+TEST_CASE("Les ondes se propagent depuis l'attaquant", "[effects]") {
+    const auto event = MakeEvent(shockwave, false, GridPos{2, 2}, GridPos{2, 2}, {});
+    REQUIRE(Effects::ImpactDelay(event, GridPos{2, 2}) == Seconds{0.0f});
+    REQUIRE(Effects::ImpactDelay(event, GridPos{5, 3}) > Effects::ImpactDelay(event, GridPos{3, 3}));
+    REQUIRE(Effects::ImpactDelay(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, {}), GridPos{3, 3})
+            == Seconds{0.0f});
+}
+
+TEST_CASE("Une entite touchee clignote et affiche ses degats", "[effects]") {
+    auto effects = Effects{origin, 1};
+    effects.Add(MakeEvent(helmetStrike, true, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25}}));
+
+    REQUIRE(effects.GetDamageTexts().size() == 1);
+    REQUIRE(effects.GetDamageTexts()[0].amount == 25);
+    REQUIRE_FALSE(effects.GetDamageTexts()[0].onPlayer);
+    REQUIRE(effects.IsFlashing(GridPos{2, 2}));
+    REQUIRE_FALSE(effects.IsFlashing(GridPos{3, 2}));
+
+    effects.Update(Seconds{0.07f});   // phase éteinte
+    REQUIRE_FALSE(effects.IsFlashing(GridPos{2, 2}));
+    effects.Update(Seconds{0.06f});   // phase allumée
+    REQUIRE(effects.IsFlashing(GridPos{2, 2}));
+    effects.Update(Seconds{0.3f});    // clignotement terminé
+    REQUIRE_FALSE(effects.IsFlashing(GridPos{2, 2}));
+}
+
+TEST_CASE("Les degats recus par le joueur sont marques comme tels", "[effects]") {
+    auto effects = Effects{origin, 1};
+    effects.Add(MakeEvent(knifeStab, false, GridPos{2, 2}, GridPos{2, 2}, {GridPos{3, 2}}, {Hit{GridPos{3, 2}, 8}}));
+    REQUIRE(effects.GetDamageTexts()[0].onPlayer);
+}
+
+TEST_CASE("Les effets disparaissent une fois termines", "[effects]") {
+    auto effects = Effects{origin, GENERATE(range(0u, 50u))};
+    effects.Add(MakeEvent(molotov, true, GridPos{2, 2}, GridPos{6, 2}, {GridPos{6, 2}}, {Hit{GridPos{6, 2}, 40}}));
+    REQUIRE_FALSE(effects.IsEmpty());
+
+    effects.Update(Seconds{-5.0f});   // durée négative ignorée
+    REQUIRE(effects.GetParticles().front().time.age == Seconds{0.0f});
+
+    effects.Update(Seconds{10.0f});
+    REQUIRE(effects.IsEmpty());
+
+    effects.Add(MakeEvent(hornBlast, true, GridPos{2, 2}, GridPos{2, 2}, {GridPos{2, 2}}));
+    effects.Clear();
+    REQUIRE(effects.IsEmpty());
+}

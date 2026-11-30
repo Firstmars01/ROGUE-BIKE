@@ -42,10 +42,14 @@ namespace ui {
         void DrawStanding(const ScreenPos ground, const bool flipped, const Color tint) const {
             const auto width = static_cast<float>(texture.width);
             const auto height = static_cast<float>(texture.height);
-            // Largeur négative dans le rectangle source : raylib dessine l'image en miroir
-            const auto source = Rectangle{0.0f, 0.0f, flipped ? -width : width, height};
-            const auto destination = Rectangle{ground.x - width / 2.0f, ground.y - height, width, height};
-            DrawTexturePro(texture, source, destination, Vector2{0.0f, 0.0f}, 0.0f, tint);
+            DrawInto(Rectangle{ground.x - width / 2.0f, ground.y - height, width, height}, flipped, tint);
+        }
+
+        // Dessine le sprite centré sur center, agrandi scale fois ; flipped : retourné ; tint : teinte
+        void DrawCentered(const ScreenPos center, const float scale, const bool flipped, const Color tint) const {
+            const auto width = static_cast<float>(texture.width) * scale;
+            const auto height = static_cast<float>(texture.height) * scale;
+            DrawInto(Rectangle{center.x - width / 2.0f, center.y - height / 2.0f, width, height}, flipped, tint);
         }
 
         // Renvoie la hauteur du sprite en pixels
@@ -54,8 +58,32 @@ namespace ui {
         }
 
     private:
+        // Dessine toute l'image dans destination (retournée si flipped, teintée par tint)
+        void DrawInto(const Rectangle destination, const bool flipped, const Color tint) const {
+            const auto width = static_cast<float>(texture.width);
+            // Largeur négative dans le rectangle source : raylib dessine l'image en miroir
+            const auto source = Rectangle{0.0f, 0.0f, flipped ? -width : width, static_cast<float>(texture.height)};
+            DrawTexturePro(texture, source, destination, Vector2{0.0f, 0.0f}, 0.0f, tint);
+        }
+
         Texture2D texture;
     };
+
+    namespace {
+        // Fichiers des sprites d'effets, dans l'ordre de EffectSprite
+        constexpr std::array<std::string_view, effectSpriteCount> effectFiles{
+            "fx_impact.png", "fx_ring.png", "fx_shock.png", "fx_slash.png", "fx_smash.png", "fx_bottle.png",
+            "fx_flame.png", "fx_spark.png", "fx_ember.png", "fx_dust.png", "fx_smoke.png"
+        };
+
+        // Charge un sprite par fichier de files, depuis directory (dans l'ordre de files)
+        template <std::size_t... Index>
+        std::array<TileSprite, sizeof...(Index)> LoadSprites(const std::filesystem::path& directory,
+                                                             const std::array<std::string_view, sizeof...(Index)>& files,
+                                                             std::index_sequence<Index...>) {
+            return {TileSprite{directory / files[Index]}...};
+        }
+    }
 
     // Toutes les textures du renderer
     struct Renderer::Sprites {
@@ -69,6 +97,7 @@ namespace ui {
         TileSprite fastEnemy;                   // Voyou en trottinette
         TileSprite heavyEnemy;                  // Voyou en rollers
         TileSprite boss;                        // Cycliste
+        std::array<TileSprite, effectSpriteCount> effects;   // Effets des attaques (ordre de EffectSprite)
 
         // Charge chaque sprite depuis directory
         explicit Sprites(const std::filesystem::path& directory)
@@ -83,7 +112,13 @@ namespace ui {
               player{directory / "player.png"},
               fastEnemy{directory / "enemy_fast.png"},
               heavyEnemy{directory / "enemy_heavy.png"},
-              boss{directory / "boss.png"} {}
+              boss{directory / "boss.png"},
+              effects{LoadSprites(directory, effectFiles, std::make_index_sequence<effectSpriteCount>{})} {}
+
+        // Renvoie le sprite de l'effet sprite
+        const TileSprite& EffectAt(const EffectSprite sprite) const {
+            return effects[static_cast<std::size_t>(sprite)];
+        }
 
         // Renvoie la variante d'immeuble de la case pos (toujours la même pour une case)
         const TileSprite& BuildingAt(const core::GridPos pos) const {
@@ -106,6 +141,13 @@ namespace ui {
 
         // Le joueur immobilisé après une attaque est grisé
         constexpr Color lockedTint{120, 120, 130, 255};
+        // Une entité qui vient d'être touchée clignote en rouge
+        constexpr Color hitTint{255, 80, 80, 255};
+
+        // Chiffres de dégâts : jaune sur un adversaire, rouge sur le joueur, ombre noire
+        constexpr int damageFontSize{10};
+        constexpr Color enemyDamageColor{255, 220, 60, 255};
+        constexpr Color playerDamageColor{255, 70, 60, 255};
         // Décalage des pieds sous le centre de la case (le personnage paraît posé sur le sol)
         constexpr float footOffset{4.0f};
 
@@ -215,6 +257,25 @@ namespace ui {
             return hostile.IsActive() ? std::optional{hostile.TimeBeforeStrike()} : std::nullopt;
         }
 
+        // Renvoie la teinte d'une entité en position : rouge si elle clignote, sinon normal
+        Color TintAt(const Effects& effects, const core::GridPos position, const Color normal) {
+            return effects.IsFlashing(position) ? hitTint : normal;
+        }
+
+        // Renvoie color avec l'opacité opacity (0 à 1)
+        Color WithOpacity(const Color color, const float opacity) {
+            return Color{color.r, color.g, color.b,
+                         static_cast<unsigned char>(std::clamp(opacity, 0.0f, 1.0f) * static_cast<float>(color.a))};
+        }
+
+        // Dessine text centré horizontalement sur center, avec une ombre noire d'un pixel
+        void DrawShadowedText(const std::string& text, const ScreenPos center, const int fontSize, const Color color) {
+            const auto x = static_cast<int>(center.x - static_cast<float>(MeasureText(text.c_str(), fontSize)) / 2.0f);
+            const auto y = static_cast<int>(center.y);
+            DrawText(text.c_str(), x + 1, y + 1, fontSize, WithOpacity(BLACK, static_cast<float>(color.a) / 255.0f));
+            DrawText(text.c_str(), x, y, fontSize, color);
+        }
+
         // Indique si tiles contient pos
         bool Contains(const std::vector<core::GridPos>& tiles, const core::GridPos pos) {
             return std::ranges::find(tiles, pos) != tiles.end();
@@ -278,6 +339,10 @@ namespace ui {
         return zoom;
     }
 
+    ScreenPos Renderer::GetOrigin() const noexcept {
+        return origin;
+    }
+
     core::GridPos Renderer::CellAt(const ScreenPos screen, const core::GridPos focus) const noexcept {
         return ScreenToGrid(ScreenToWorld(screen, View(focus)), origin);
     }
@@ -295,6 +360,7 @@ namespace ui {
         const auto view = View(scene.player.GetPosition());
         BeginMode2D(Camera2D{Vector2{view.offset.x, view.offset.y}, Vector2{view.target.x, view.target.y}, 0.0f, view.zoom});
         DrawWorld(scene);
+        DrawEffects(scene.effects);
         EndMode2D();
     }
 
@@ -352,21 +418,39 @@ namespace ui {
                 if (pos == scene.player.GetPosition()) {
                     const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < center.x;
                     DrawCharacter(center, scene.player, sprites->player, facesLeft,
-                                  scene.player.IsLocked() ? lockedTint : WHITE, playerBar);
+                                  TintAt(scene.effects, pos, scene.player.IsLocked() ? lockedTint : WHITE), playerBar);
                 }
                 for (const auto& enemy : scene.enemies) {
                     if (enemy->GetPosition() == pos) {
                         const auto& sprite = enemy->GetKind() == core::EnemyKind::Fast ? sprites->fastEnemy : sprites->heavyEnemy;
-                        DrawCharacter(center, *enemy, sprite, playerScreenX < center.x, WHITE, enemyBar, CountdownOf(*enemy));
+                        DrawCharacter(center, *enemy, sprite, playerScreenX < center.x, TintAt(scene.effects, pos, WHITE),
+                                      enemyBar, CountdownOf(*enemy));
                     }
                 }
                 // Boss après sa dernière case, centré sur son carré (milieu de la première et de la dernière case)
                 if (scene.boss && pos == scene.boss->OccupiedTiles().back()) {
                     const auto first = GridToScreen(scene.boss->GetPosition(), origin);
                     const auto middle = ScreenPos{(first.x + center.x) / 2.0f, (first.y + center.y) / 2.0f};
-                    DrawCharacter(middle, *scene.boss, sprites->boss, playerScreenX < middle.x, WHITE, bossBar,
-                                  CountdownOf(*scene.boss));
+                    DrawCharacter(middle, *scene.boss, sprites->boss, playerScreenX < middle.x,
+                                  TintAt(scene.effects, scene.boss->GetPosition(), WHITE), bossBar, CountdownOf(*scene.boss));
                 }
+            }
+        }
+    }
+
+    void Renderer::DrawEffects(const Effects& effects) const {
+        // Particules apparues (dans l'ordre de création), puis chiffres de dégâts par-dessus
+        for (const auto& particle : effects.GetParticles()) {
+            if (HasStarted(particle.time)) {
+                sprites->EffectAt(particle.sprite).DrawCentered(PositionOf(particle), ScaleOf(particle), IsFlipped(particle),
+                                                               WithOpacity(WHITE, OpacityOf(particle)));
+            }
+        }
+        for (const auto& text : effects.GetDamageTexts()) {
+            if (HasStarted(text.time)) {
+                const auto color = text.onPlayer ? playerDamageColor : enemyDamageColor;
+                DrawShadowedText(std::format("-{}", text.amount), ScreenPos{text.start.x, text.start.y - RiseOf(text)},
+                                 damageFontSize, WithOpacity(color, 1.0f - Progress(text.time)));
             }
         }
     }
