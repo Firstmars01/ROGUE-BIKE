@@ -88,7 +88,7 @@ namespace core {
             return false;
         }
         const auto tiles = MoveTiles(grid, obstacles);
-        if (std::ranges::find(tiles, target) == tiles.end()) {
+        if (!Contains(tiles, target)) {
             return false;
         }
         SetPosition(target);

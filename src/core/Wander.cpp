@@ -12,7 +12,7 @@ namespace core {
         for (const auto direction : {Direction::Up, Direction::Down, Direction::Left, Direction::Right}) {
             const auto next = Neighbour(from, direction);
             if (room.Contains(next) && grid.GetTile(next) == TileType::Floor
-                && std::ranges::find(taken, next) == taken.end()) {
+                && !Contains(taken, next)) {
                 options.push_back(next);
             }
         }

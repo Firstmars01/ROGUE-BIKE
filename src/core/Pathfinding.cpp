@@ -6,6 +6,34 @@ module core.pathfinding;
 
 namespace core {
 
+    namespace {
+        // Déplacement d'une case dans une direction (dx, dy)
+        struct Step {
+            int dx;
+            int dy;
+        };
+
+        // Renvoie les cases parcourues depuis start dans chaque direction de steps, jusqu'à range cases ;
+        // chaque rayon s'arrête avant la première case non praticable ou occupée
+        std::vector<GridPos> RayTiles(const Grid& grid, const GridPos start, const int range,
+                                      const std::vector<GridPos>& obstacles, const std::array<Step, 4>& steps) {
+            auto tiles = std::vector<GridPos>{};
+            if (range <= 0 || !grid.IsWalkable(start)) {
+                return tiles;
+            }
+            for (const auto step : steps) {
+                for (auto distance = 1; distance <= range; ++distance) {
+                    const auto next = GridPos{start.x + step.dx * distance, start.y + step.dy * distance};
+                    if (!grid.IsWalkable(next) || Contains(obstacles, next)) {
+                        break;
+                    }
+                    tiles.push_back(next);
+                }
+            }
+            return tiles;
+        }
+    }
+
     std::vector<GridPos> ReachableTiles(const Grid& grid, const GridPos start, const int range,
                                         const std::vector<GridPos>& obstacles) {
         auto reachable = std::vector<GridPos>{};
@@ -35,8 +63,7 @@ namespace core {
             }
             for (const auto direction : directions) {
                 const auto next = Neighbour(current, direction);
-                const auto blocked = std::ranges::find(obstacles, next) != obstacles.end();
-                if (grid.IsWalkable(next) && !blocked && distance[indexOf(next)] < 0) {
+                if (grid.IsWalkable(next) && !Contains(obstacles, next) && distance[indexOf(next)] < 0) {
                     distance[indexOf(next)] = currentDistance + 1;
                     reachable.push_back(next);
                     toVisit.push(next);
@@ -44,6 +71,35 @@ namespace core {
             }
         }
         return reachable;
+    }
+
+    std::vector<GridPos> StraightLineTiles(const Grid& grid, const GridPos start, const int range,
+                                           const std::vector<GridPos>& obstacles) {
+        return RayTiles(grid, start, range, obstacles, {Step{0, -1}, Step{0, 1}, Step{-1, 0}, Step{1, 0}});
+    }
+
+    std::vector<GridPos> DiagonalTiles(const Grid& grid, const GridPos start, const int range,
+                                       const std::vector<GridPos>& obstacles) {
+        return RayTiles(grid, start, range, obstacles, {Step{-1, -1}, Step{1, -1}, Step{-1, 1}, Step{1, 1}});
+    }
+
+    std::vector<GridPos> JumpTiles(const Grid& grid, const GridPos start, const int range,
+                                   const std::vector<GridPos>& obstacles) {
+        auto tiles = std::vector<GridPos>{};
+        if (range <= 0 || !grid.IsWalkable(start)) {
+            return tiles;
+        }
+        for (auto dy = -range; dy <= range; ++dy) {
+            for (auto dx = -range; dx <= range; ++dx) {
+                const auto target = GridPos{start.x + dx, start.y + dy};
+                // Ligne de vue : le saut passe au-dessus des entités, pas à travers les murs
+                if (target != start && grid.IsWalkable(target) && !Contains(obstacles, target)
+                    && HasLineOfSight(grid, start, target)) {
+                    tiles.push_back(target);
+                }
+            }
+        }
+        return tiles;
     }
 
 }

@@ -9,11 +9,6 @@ import core.wander;
 namespace core {
 
     namespace {
-        // Indique si tiles contient pos
-        bool Contains(const std::vector<GridPos>& tiles, const GridPos pos) {
-            return std::ranges::find(tiles, pos) != tiles.end();
-        }
-
         // Indique si une des cases de hostile est dans area
         bool IsHit(const Hostile& hostile, const std::vector<GridPos>& area) {
             return std::ranges::any_of(hostile.OccupiedTiles(), [&area](const GridPos tile) {

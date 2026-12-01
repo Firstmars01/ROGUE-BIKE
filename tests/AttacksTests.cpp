@@ -19,11 +19,6 @@ static Grid MakeOpenGrid(const int width, const int height) {
     return grid;
 }
 
-// Indique si tiles contient pos
-static bool Contains(const std::vector<GridPos>& tiles, const GridPos pos) {
-    return std::ranges::find(tiles, pos) != tiles.end();
-}
-
 // Attaque de test : seules la forme et la taille comptent pour les zones
 static Attack MakeArea(const AreaShape shape, const int radius) {
     return Attack{AttackId::HelmetStrike, "Test", 1, 0, shape, radius, Seconds{1.0f}, Seconds{0.0f}};

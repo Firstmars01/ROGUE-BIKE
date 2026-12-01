@@ -26,6 +26,9 @@ export namespace core {
     // Renvoie la case voisine de pos dans la direction donnée
     GridPos Neighbour(const GridPos pos, const Direction direction) noexcept;
 
+    // Indique si tiles contient pos
+    bool Contains(const std::vector<GridPos>& tiles, const GridPos pos);
+
     // Nature d'une case
     enum class TileType {
         Empty,  // Hors du donjon

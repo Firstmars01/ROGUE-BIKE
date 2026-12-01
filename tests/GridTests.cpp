@@ -1,5 +1,6 @@
 // Tests unitaires du module core.grid : dimensions, accès sécurisé, praticabilité.
 #include <catch2/catch_all.hpp>
+#include <vector>
 #include <algorithm>
 
 import core.grid;
@@ -76,4 +77,11 @@ TEST_CASE("IsWalkable accepte uniquement le sol et l'escalier", "[grid]") {
     REQUIRE_FALSE(grid.IsWalkable(GridPos{2, 0}));
     REQUIRE_FALSE(grid.IsWalkable(GridPos{3, 0}));
     REQUIRE_FALSE(grid.IsWalkable(GridPos{-1, 0}));
+}
+
+TEST_CASE("Contains cherche une case dans une liste", "[grid]") {
+    const auto tiles = std::vector<GridPos>{GridPos{1, 2}, GridPos{3, 4}};
+    REQUIRE(Contains(tiles, GridPos{3, 4}));
+    REQUIRE_FALSE(Contains(tiles, GridPos{4, 3}));
+    REQUIRE_FALSE(Contains({}, GridPos{0, 0}));
 }

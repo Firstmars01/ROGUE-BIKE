@@ -23,6 +23,10 @@ namespace core {
         return pos;
     }
 
+    bool Contains(const std::vector<GridPos>& tiles, const GridPos pos) {
+        return std::ranges::find(tiles, pos) != tiles.end();
+    }
+
     Grid::Grid(const int width, const int height)
         : width{ValidateDimension(width)}, height{ValidateDimension(height)} {
         // assign() et non {} : avec {}, le vector prendrait les valeurs comme éléments
