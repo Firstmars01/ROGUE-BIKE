@@ -528,6 +528,10 @@ namespace ui {
     // Défini ici : Sprites n'est complet que dans ce fichier
     Renderer::~Renderer() = default;
 
+    void Renderer::DrawCharacterPreview(const core::CharacterKind kind, const ScreenPos center, const float scale) const {
+        sprites->CharacterAt(kind).DrawCentered(center, scale, false, WHITE);
+    }
+
     void Renderer::ZoomIn() noexcept {
         zoom = std::min(zoom + 1, maxZoom);
     }

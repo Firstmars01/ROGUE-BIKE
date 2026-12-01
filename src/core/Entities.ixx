@@ -8,6 +8,7 @@ export module core.entities;
 
 import core.grid;
 import core.attacks;
+import core.pathfinding;
 
 export namespace core {
 
@@ -71,9 +72,12 @@ export namespace core {
         // Renvoie les attaques du personnage
         virtual const std::array<Attack, attackCount>& GetAttacks() const noexcept = 0;
 
+        // Renvoie la forme de la zone de déplacement du personnage
+        virtual MoveStyle GetMoveStyle() const noexcept = 0;
+
         // Renvoie les cases où le personnage peut aller en un déplacement depuis sa position
-        // (forme propre à chaque personnage), sans s'arrêter sur une case de obstacles
-        virtual std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const = 0;
+        // (zone de forme GetMoveStyle et de portée GetSpeed), sans s'arrêter sur une case de obstacles
+        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const;
 
         // Fait avancer les cooldowns, l'immobilisation et le délai de déplacement de elapsed
         void Update(const Seconds elapsed) noexcept;

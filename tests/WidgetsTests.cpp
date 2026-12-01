@@ -1,6 +1,7 @@
-// Tests unitaires des modules ui.widgets et ui.startMenu : placement des boutons et clics (sans fenêtre).
+// Tests unitaires des modules ui.widgets et ui.startMenu : placement des boutons et des cartes, clics (sans fenêtre).
 #include <catch2/catch_all.hpp>
 
+import core.pathfinding;
 import ui.isoMath;
 import ui.widgets;
 import ui.startMenu;
@@ -33,10 +34,28 @@ TEST_CASE("ButtonIndexAt renvoie le bouton sous le point", "[widgets]") {
     REQUIRE_FALSE(ButtonIndexAt(boxes, ScreenPos{960.0f, 25.0f}).has_value());
 }
 
-TEST_CASE("Le bouton Jouer est centre sous le titre", "[startMenu]") {
-    // 340 x 80 : x de 790 à 1130, y de 620 à 700
-    REQUIRE(IsPlayButtonAt(ScreenPos{960.0f, 660.0f}));
-    REQUIRE(IsPlayButtonAt(ScreenPos{790.0f, 620.0f}));
-    REQUIRE_FALSE(IsPlayButtonAt(ScreenPos{960.0f, 350.0f}));    // sur le titre
-    REQUIRE_FALSE(IsPlayButtonAt(ScreenPos{1130.0f, 660.0f}));
+TEST_CASE("Le bouton Jouer est centre sous les cartes", "[startMenu]") {
+    // 340 x 80 : x de 790 à 1130, y de 770 à 850
+    REQUIRE(IsPlayButtonAt(ScreenPos{960.0f, 810.0f}));
+    REQUIRE(IsPlayButtonAt(ScreenPos{790.0f, 770.0f}));
+    REQUIRE_FALSE(IsPlayButtonAt(ScreenPos{960.0f, 500.0f}));    // sur une carte
+    REQUIRE_FALSE(IsPlayButtonAt(ScreenPos{1130.0f, 810.0f}));
+}
+
+TEST_CASE("Les 6 cartes de personnage sont alignees sous le titre", "[startMenu]") {
+    // 6 cartes de 280 x 390 espacées de 24 : x de 60 à 1860, y de 320 à 710
+    REQUIRE(CharacterCardAt(ScreenPos{200.0f, 500.0f}) == 0);
+    REQUIRE(CharacterCardAt(ScreenPos{504.0f, 500.0f}) == 1);
+    REQUIRE(CharacterCardAt(ScreenPos{1720.0f, 700.0f}) == 5);
+    REQUIRE_FALSE(CharacterCardAt(ScreenPos{352.0f, 500.0f}).has_value());   // entre deux cartes
+    REQUIRE_FALSE(CharacterCardAt(ScreenPos{960.0f, 810.0f}).has_value());   // sur Jouer
+    REQUIRE(CharacterPreviewCenter(0) == ScreenPos{200.0f, 400.0f});
+    REQUIRE(CharacterPreviewCenter(5) == ScreenPos{1720.0f, 400.0f});
+}
+
+TEST_CASE("Chaque forme de zone a un nom affichable", "[startMenu]") {
+    REQUIRE(MoveStyleLabel(core::MoveStyle::Walk) == "Marche");
+    REQUIRE(MoveStyleLabel(core::MoveStyle::StraightLines) == "Lignes droites");
+    REQUIRE(MoveStyleLabel(core::MoveStyle::Diagonals) == "Diagonales");
+    REQUIRE(MoveStyleLabel(core::MoveStyle::Jump) == "Saut");
 }

@@ -102,4 +102,19 @@ namespace core {
         return tiles;
     }
 
+    std::vector<GridPos> MoveZone(const MoveStyle style, const Grid& grid, const GridPos start, const int range,
+                                  const std::vector<GridPos>& obstacles) {
+        switch (style) {
+            case MoveStyle::StraightLines:
+                return StraightLineTiles(grid, start, range, obstacles);
+            case MoveStyle::Diagonals:
+                return DiagonalTiles(grid, start, range, obstacles);
+            case MoveStyle::Jump:
+                return JumpTiles(grid, start, range, obstacles);
+            case MoveStyle::Walk:
+                break;
+        }
+        return ReachableTiles(grid, start, range, obstacles);
+    }
+
 }

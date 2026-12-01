@@ -56,6 +56,10 @@ export namespace ui {
         // À appeler entre Window::BeginFrame() et Window::EndFrame().
         void DrawScene(const SceneView& scene) const;
 
+        // Dessine le sprite du personnage kind centré sur center (coordonnées du canevas, hors caméra),
+        // agrandi scale fois (aperçu du menu de démarrage)
+        void DrawCharacterPreview(const core::CharacterKind kind, const ScreenPos center, const float scale) const;
+
         // Paliers de zoom : x1 = vue fixe de toute la carte ; à partir de x2, caméra centrée sur le joueur
         static constexpr int minZoom{1};
         static constexpr int maxZoom{4};

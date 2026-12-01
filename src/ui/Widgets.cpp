@@ -56,9 +56,20 @@ namespace ui {
     }
 
     void DrawCenteredText(const std::string_view text, const int top, const int fontSize, const Rgba color) {
+        DrawTextCenteredOn(text, static_cast<float>(core::windowWidth) / 2.0f, top, fontSize, color);
+    }
+
+    void DrawTextCenteredOn(const std::string_view text, const float centerX, const int top, const int fontSize,
+                            const Rgba color) {
         const auto value = std::string{text};
-        const auto left = (core::windowWidth - MeasureText(value.c_str(), fontSize)) / 2;
+        const auto left = static_cast<int>(centerX - static_cast<float>(MeasureText(value.c_str(), fontSize)) / 2.0f);
         DrawShadowed(value, left, top, fontSize, ToColor(color));
+    }
+
+    void DrawPanel(const ButtonBox& box, const bool selected, const bool hovered) {
+        const auto rect = Rectangle{box.topLeft.x, box.topLeft.y, box.width, box.height};
+        DrawRectangleRec(rect, hovered ? hoveredWidgetColor : widgetColor);
+        DrawRectangleLinesEx(rect, selected ? 4.0f : 1.0f, selected ? hoveredWidgetBorderColor : widgetBorderColor);
     }
 
     void DrawButton(const ButtonBox& box, const std::string_view label, const bool highlighted) {

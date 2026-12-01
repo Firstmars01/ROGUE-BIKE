@@ -9,6 +9,7 @@ export module core.characters;
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.pathfinding;
 
 export namespace core {
 
@@ -30,8 +31,8 @@ export namespace core {
         // Renvoie attacks
         const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
 
-        // Marche : cases atteignables en au plus speed pas, murs et obstacles contournés
-        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
+        // Renvoie MoveStyle::Walk (marche : cases atteignables en au plus speed pas, murs et obstacles contournés)
+        MoveStyle GetMoveStyle() const noexcept override;
     };
 
     // Livreur en scooter : le plus rapide, frappe faiblement, se déplace en diagonale
@@ -52,8 +53,8 @@ export namespace core {
         // Renvoie attacks
         const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
 
-        // Diagonales : jusqu'à speed cases dans les 4 diagonales, arrêt avant un mur ou un obstacle
-        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
+        // Renvoie MoveStyle::Diagonals (diagonales : jusqu'à speed cases dans les 4 diagonales, arrêt avant un mur ou un obstacle)
+        MoveStyle GetMoveStyle() const noexcept override;
     };
 
     // Motarde : rapide, frappe peu, fonce en ligne droite
@@ -74,8 +75,8 @@ export namespace core {
         // Renvoie attacks
         const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
 
-        // Lignes droites : jusqu'à speed cases dans les 4 directions, arrêt avant un mur ou un obstacle
-        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
+        // Renvoie MoveStyle::StraightLines (lignes droites : jusqu'à speed cases dans les 4 directions, arrêt avant un mur ou un obstacle)
+        MoveStyle GetMoveStyle() const noexcept override;
     };
 
     // Pilote de cross : assez rapide, saute par-dessus les obstacles
@@ -96,8 +97,8 @@ export namespace core {
         // Renvoie attacks
         const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
 
-        // Saut : toute case libre à au plus speed cases, par-dessus les entités, jamais à travers un mur
-        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
+        // Renvoie MoveStyle::Jump (saut : toute case libre à au plus speed cases, par-dessus les entités, jamais à travers un mur)
+        MoveStyle GetMoveStyle() const noexcept override;
     };
 
     // Membre de gang : lent, frappe fort, se déplace en marchant
@@ -118,8 +119,8 @@ export namespace core {
         // Renvoie attacks
         const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
 
-        // Marche : cases atteignables en au plus speed pas, murs et obstacles contournés
-        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
+        // Renvoie MoveStyle::Walk (marche : cases atteignables en au plus speed pas, murs et obstacles contournés)
+        MoveStyle GetMoveStyle() const noexcept override;
     };
 
     // Biker à chopper : le plus lent, frappe le plus fort, fonce en ligne droite
@@ -140,8 +141,8 @@ export namespace core {
         // Renvoie attacks
         const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
 
-        // Lignes droites : jusqu'à speed cases dans les 4 directions, arrêt avant un mur ou un obstacle
-        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
+        // Renvoie MoveStyle::StraightLines (lignes droites : jusqu'à speed cases dans les 4 directions, arrêt avant un mur ou un obstacle)
+        MoveStyle GetMoveStyle() const noexcept override;
     };
 
     // Personnages jouables (choix du menu de démarrage), du plus lent au plus rapide après le motard par défaut

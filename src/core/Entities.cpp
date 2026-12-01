@@ -81,6 +81,10 @@ namespace core {
         return index < attackCount ? attackCooldowns[index].Remaining() : Seconds{0.0f};
     }
 
+    std::vector<GridPos> Player::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
+        return MoveZone(GetMoveStyle(), grid, GetPosition(), GetSpeed(), obstacles);
+    }
+
     bool Player::TryMoveTo(const Grid& grid, const GridPos target, const std::vector<GridPos>& obstacles,
                            const bool inCombat) {
         if (IsLocked() || (inCombat && !moveCooldown.IsReady())) {

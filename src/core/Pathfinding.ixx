@@ -11,6 +11,14 @@ import core.attacks;
 
 export namespace core {
 
+    // Forme de la zone de déplacement d'un personnage
+    enum class MoveStyle {
+        Walk,            // Marche : ReachableTiles
+        StraightLines,   // Lignes droites : StraightLineTiles
+        Diagonals,       // Diagonales : DiagonalTiles
+        Jump             // Saut : JumpTiles
+    };
+
     // Renvoie les cases praticables atteignables depuis start en au plus range pas
     // (4 directions, murs contournés), sans start lui-même. Vide si range <= 0 ou start non praticable.
     // obstacles : cases occupées (ennemis), qu'on ne peut ni atteindre ni traverser.
@@ -31,5 +39,9 @@ export namespace core {
     // sans start lui-même. Vide si range <= 0 ou start non praticable.
     std::vector<GridPos> JumpTiles(const Grid& grid, const GridPos start, const int range,
                                    const std::vector<GridPos>& obstacles = {});
+
+    // Renvoie la zone de forme style depuis start (appelle la fonction correspondante ci-dessus)
+    std::vector<GridPos> MoveZone(const MoveStyle style, const Grid& grid, const GridPos start, const int range,
+                                  const std::vector<GridPos>& obstacles = {});
 
 }

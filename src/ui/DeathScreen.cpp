@@ -19,7 +19,8 @@ namespace ui {
         constexpr int statLineHeight{50};
 
         // Boutons : centrés sous les statistiques, avec la touche qui fait le même choix (ordre de DeathChoice)
-        constexpr std::array<std::string_view, 3> choiceLabels{"[Entree] Rejouer", "[R] Nouveau quartier", "[Echap] Quitter"};
+        constexpr std::array<std::string_view, 4> choiceLabels{"[Entree] Rejouer", "[R] Nouveau quartier", "[M] Menu",
+                                                               "[Echap] Quitter"};
         constexpr float choiceWidth{340.0f};
         constexpr float choiceHeight{70.0f};
         constexpr float choiceGap{30.0f};

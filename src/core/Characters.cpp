@@ -4,8 +4,6 @@ import std;
 
 module core.characters;
 
-import core.pathfinding;
-
 namespace core {
 
     // ----- Motard -----
@@ -24,8 +22,8 @@ namespace core {
         return attacks;
     }
 
-    std::vector<GridPos> Biker::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
-        return ReachableTiles(grid, GetPosition(), speed, obstacles);
+    MoveStyle Biker::GetMoveStyle() const noexcept {
+        return MoveStyle::Walk;
     }
 
     // ----- Livreur -----
@@ -44,8 +42,8 @@ namespace core {
         return attacks;
     }
 
-    std::vector<GridPos> DeliveryRider::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
-        return DiagonalTiles(grid, GetPosition(), speed, obstacles);
+    MoveStyle DeliveryRider::GetMoveStyle() const noexcept {
+        return MoveStyle::Diagonals;
     }
 
     // ----- Motarde -----
@@ -64,8 +62,8 @@ namespace core {
         return attacks;
     }
 
-    std::vector<GridPos> FemaleBiker::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
-        return StraightLineTiles(grid, GetPosition(), speed, obstacles);
+    MoveStyle FemaleBiker::GetMoveStyle() const noexcept {
+        return MoveStyle::StraightLines;
     }
 
     // ----- Pilote de cross -----
@@ -84,8 +82,8 @@ namespace core {
         return attacks;
     }
 
-    std::vector<GridPos> MotocrossRider::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
-        return JumpTiles(grid, GetPosition(), speed, obstacles);
+    MoveStyle MotocrossRider::GetMoveStyle() const noexcept {
+        return MoveStyle::Jump;
     }
 
     // ----- Membre de gang -----
@@ -104,8 +102,8 @@ namespace core {
         return attacks;
     }
 
-    std::vector<GridPos> GangMember::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
-        return ReachableTiles(grid, GetPosition(), speed, obstacles);
+    MoveStyle GangMember::GetMoveStyle() const noexcept {
+        return MoveStyle::Walk;
     }
 
     // ----- Biker -----
@@ -124,8 +122,8 @@ namespace core {
         return attacks;
     }
 
-    std::vector<GridPos> ChopperBiker::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
-        return StraightLineTiles(grid, GetPosition(), speed, obstacles);
+    MoveStyle ChopperBiker::GetMoveStyle() const noexcept {
+        return MoveStyle::StraightLines;
     }
 
     // ----- Création -----

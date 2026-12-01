@@ -8,6 +8,7 @@ export module ui.application;
 import core.grid;
 import core.attacks;
 import core.game;
+import core.entities;
 import core.characters;
 import core.dungeonPreloader;
 import ui.window;
@@ -35,11 +36,12 @@ export namespace ui {
         // (clic gauche sans attaque choisie), nouveau quartier (R)
         void HandleInput();
 
-        // Menu de démarrage : survol et clic sur Jouer (lance la partie)
+        // Menu de démarrage : survol des cartes et de Jouer ; clic sur une carte (choix du personnage)
+        // ou sur Jouer (lance la partie avec ce personnage)
         void HandleStartMenuInput();
 
         // Écran de mort : bouton sous la souris ; Rejouer (clic ou Entrée), Nouveau quartier (clic ou R),
-        // Quitter (clic ; Échap ferme déjà la fenêtre)
+        // Menu (clic ou M), Quitter (clic ; Échap ferme déjà la fenêtre)
         void HandleDeathScreenInput();
 
         // Applique le choix de l'écran de mort
@@ -63,9 +65,12 @@ export namespace ui {
         // et compte le temps écoulé depuis la mort du joueur
         void Update(const core::Seconds elapsed);
 
-        // Dans le menu de démarrage : le quartier figé puis le menu. Sinon : la partie, la barre d'attaques,
+        // Dans le menu de démarrage : le quartier figé, le menu, puis le sprite de chaque personnage dans sa carte. Sinon : la partie, la barre d'attaques,
         // l'aide et, 1 s après la mort, l'écran de mort
         void Draw() const;
+
+        // Renvoie un exemplaire de chaque personnage, dans l'ordre de core::allCharacters
+        static std::vector<std::unique_ptr<core::Player>> MakeRoster();
 
         // Renvoie le dossier des sprites (copié à côté de l'exécutable par CMake)
         static std::filesystem::path SpritesDirectory();
@@ -86,6 +91,8 @@ export namespace ui {
         bool quitRequested{false};                       // Choix Quitter de l'écran de mort
         bool inStartMenu{true};                          // Menu de démarrage affiché (au lancement du jeu)
         bool playHovered{false};                         // Bouton Jouer sous la souris
+        std::optional<std::size_t> hoveredCard;          // Carte de personnage sous la souris
+        std::vector<std::unique_ptr<core::Player>> roster;   // Un exemplaire de chaque personnage (cartes du menu)
     };
 
 }

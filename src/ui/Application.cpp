@@ -28,7 +28,8 @@ namespace ui {
           game{core::dungeonSeed, core::mapWidth, core::mapHeight, character},
           preloader{core::mapWidth, core::mapHeight},
           renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()},
-          effects{renderer.GetOrigin(), core::dungeonSeed} {
+          effects{renderer.GetOrigin(), core::dungeonSeed},
+          roster{MakeRoster()} {
         preloader.Prepare(seed + 1);
     }
 
@@ -91,8 +92,17 @@ namespace ui {
     }
 
     void Application::HandleStartMenuInput() {
-        playHovered = IsPlayButtonAt(window.MousePosition());
-        if (playHovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        const auto mouse = window.MousePosition();
+        hoveredCard = CharacterCardAt(mouse);
+        playHovered = IsPlayButtonAt(mouse);
+        if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            return;
+        }
+        if (hoveredCard) {
+            character = core::allCharacters[*hoveredCard];
+        } else if (playHovered) {
+            // Même quartier, avec le personnage choisi
+            StartGame(seed);
             inStartMenu = false;
         }
     }
@@ -105,6 +115,8 @@ namespace ui {
             Apply(DeathChoice::Replay);
         } else if (IsKeyPressed(KEY_R)) {
             Apply(DeathChoice::NewDistrict);
+        } else if (IsKeyPressed(KEY_M)) {
+            Apply(DeathChoice::Menu);
         }
     }
 
@@ -115,6 +127,11 @@ namespace ui {
                 break;
             case DeathChoice::NewDistrict:
                 StartGame(seed + 1);
+                break;
+            case DeathChoice::Menu:
+                // Partie neuve et figée derrière le menu ; Jouer la relancera avec le personnage choisi
+                StartGame(seed);
+                inStartMenu = true;
                 break;
             case DeathChoice::Quit:
                 quitRequested = true;
@@ -180,7 +197,10 @@ namespace ui {
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
                                      hoveredTile, effects});
         if (inStartMenu) {
-            DrawStartMenu(playHovered);
+            DrawStartMenu(roster, static_cast<std::size_t>(character), hoveredCard, playHovered);
+            for (auto index = std::size_t{0}; index < core::allCharacters.size(); ++index) {
+                renderer.DrawCharacterPreview(core::allCharacters[index], CharacterPreviewCenter(index), characterPreviewScale);
+            }
             return;
         }
         DrawAttackBar(game.GetPlayer(), selectedAttack);
@@ -197,6 +217,14 @@ namespace ui {
         if (IsDeathScreenShown()) {
             DrawDeathScreen(game.GetStats(), hoveredDeathButton);
         }
+    }
+
+    std::vector<std::unique_ptr<core::Player>> Application::MakeRoster() {
+        auto players = std::vector<std::unique_ptr<core::Player>>{};
+        for (const auto kind : core::allCharacters) {
+            players.push_back(core::MakePlayer(kind, core::GridPos{}));
+        }
+        return players;
     }
 
     std::filesystem::path Application::SpritesDirectory() {

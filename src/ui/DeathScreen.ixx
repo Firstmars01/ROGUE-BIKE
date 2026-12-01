@@ -1,5 +1,5 @@
 // Module ui.deathScreen (interface) : écran de mort affiché par-dessus la carte figée
-// (voile rouge, titre, statistiques de la partie dont les civils tués, boutons Rejouer / Nouveau quartier / Quitter).
+// (voile rouge, titre, statistiques de la partie dont les civils tués, boutons Rejouer / Nouveau quartier / Menu / Quitter).
 // Dessin délégué à ui.widgets (pas de raylib ici).
 // Implémentation : DeathScreen.cpp
 module;
@@ -20,6 +20,7 @@ export namespace ui {
     enum class DeathChoice {
         Replay,        // Rejouer le même quartier (même graine)
         NewDistrict,   // Jouer le quartier suivant (graine + 1)
+        Menu,          // Revenir au menu de démarrage (choix du personnage)
         Quit           // Quitter le jeu
     };
 

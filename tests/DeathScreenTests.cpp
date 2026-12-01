@@ -32,11 +32,12 @@ TEST_CASE("StatLines affiche toutes les statistiques", "[deathScreen]") {
     REQUIRE(StatLines(GameStats{0, 0, 0, Seconds{0.0f}, true, 0}).back() == "Chef de gang : vaincu");
 }
 
-TEST_CASE("DeathButtonAt trouve les 3 boutons centres sous les statistiques", "[deathScreen]") {
-    // 3 boutons de 340 x 70 espacés de 30 : x de 420 à 1500, y de 720 à 790
-    REQUIRE(DeathButtonAt(ScreenPos{590.0f, 755.0f}) == DeathChoice::Replay);
-    REQUIRE(DeathButtonAt(ScreenPos{960.0f, 755.0f}) == DeathChoice::NewDistrict);
-    REQUIRE(DeathButtonAt(ScreenPos{1330.0f, 755.0f}) == DeathChoice::Quit);
-    REQUIRE_FALSE(DeathButtonAt(ScreenPos{775.0f, 755.0f}).has_value());   // entre deux boutons
+TEST_CASE("DeathButtonAt trouve les 4 boutons centres sous les statistiques", "[deathScreen]") {
+    // 4 boutons de 340 x 70 espacés de 30 : x de 235 à 1685, y de 720 à 790
+    REQUIRE(DeathButtonAt(ScreenPos{405.0f, 755.0f}) == DeathChoice::Replay);
+    REQUIRE(DeathButtonAt(ScreenPos{775.0f, 755.0f}) == DeathChoice::NewDistrict);
+    REQUIRE(DeathButtonAt(ScreenPos{1145.0f, 755.0f}) == DeathChoice::Menu);
+    REQUIRE(DeathButtonAt(ScreenPos{1515.0f, 755.0f}) == DeathChoice::Quit);
+    REQUIRE_FALSE(DeathButtonAt(ScreenPos{590.0f, 755.0f}).has_value());   // entre deux boutons
     REQUIRE_FALSE(DeathButtonAt(ScreenPos{960.0f, 500.0f}).has_value());   // sur les statistiques
 }

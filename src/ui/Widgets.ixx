@@ -1,5 +1,5 @@
 // Module ui.widgets (interface) : éléments communs aux écrans plein canevas (menu de démarrage, écran de mort) :
-// voile, texte centré avec ombre, rangée de boutons. raylib reste cachée dans Widgets.cpp.
+// voile, texte centré avec ombre, rangée de boutons, panneaux (cartes du menu). raylib reste cachée dans Widgets.cpp.
 // Implémentation : Widgets.cpp
 module;
 import std;
@@ -44,6 +44,13 @@ export namespace ui {
     // Dessine text centré horizontalement dans le canevas, en haut à top, avec une ombre noire
     // (sans accents : police raylib par défaut)
     void DrawCenteredText(const std::string_view text, const int top, const int fontSize, const Rgba color);
+
+    // Dessine text centré horizontalement sur centerX, en haut à top, avec une ombre noire
+    void DrawTextCenteredOn(const std::string_view text, const float centerX, const int top, const int fontSize,
+                            const Rgba color);
+
+    // Dessine un panneau (fond et bordure) ; selected : bordure jaune épaisse ; hovered : fond plus clair
+    void DrawPanel(const ButtonBox& box, const bool selected, const bool hovered);
 
     // Dessine un bouton avec label centré ; highlighted : bouton survolé (fond plus clair, bordure jaune)
     void DrawButton(const ButtonBox& box, const std::string_view label, const bool highlighted);

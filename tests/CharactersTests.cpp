@@ -67,6 +67,10 @@ TEST_CASE("MakePlayer cree chaque personnage avec son nom et sa vitesse", "[char
 TEST_CASE("Le motard est le premier personnage du menu", "[characters]") {
     REQUIRE(allCharacters.size() == 6);
     REQUIRE(allCharacters.front() == CharacterKind::Biker);
+    // Même ordre que l'énumération : l'interface s'en sert comme index (sprites, cartes)
+    for (auto index = std::size_t{0}; index < allCharacters.size(); ++index) {
+        REQUIRE(static_cast<std::size_t>(allCharacters[index]) == index);
+    }
 }
 
 TEST_CASE("Chaque personnage a 3 attaques valides et distinctes", "[characters]") {
@@ -108,6 +112,8 @@ TEST_CASE("Chaque personnage utilise sa forme de zone de deplacement", "[charact
     REQUIRE(zone(CharacterKind::FemaleBiker) == StraightLineTiles(grid, start, FemaleBiker::speed, obstacles));
     REQUIRE(zone(CharacterKind::DeliveryRider) == DiagonalTiles(grid, start, DeliveryRider::speed, obstacles));
     REQUIRE(zone(CharacterKind::MotocrossRider) == JumpTiles(grid, start, MotocrossRider::speed, obstacles));
+    REQUIRE(MakePlayer(CharacterKind::DeliveryRider, start)->GetMoveStyle() == MoveStyle::Diagonals);
+    REQUIRE(MakePlayer(CharacterKind::MotocrossRider, start)->GetMoveStyle() == MoveStyle::Jump);
 }
 
 TEST_CASE("Un personnage ne se deplace que dans sa zone", "[characters]") {
