@@ -1,10 +1,11 @@
-// Tests unitaires des modules ui.widgets et ui.startMenu : placement des boutons et des cartes, clics (sans fenêtre).
+// Tests unitaires des modules ui.widgets, ui.startMenu et ui.pauseMenu : placement des boutons et des cartes, clics (sans fenêtre).
 #include <catch2/catch_all.hpp>
 
 import core.pathfinding;
 import ui.isoMath;
 import ui.widgets;
 import ui.startMenu;
+import ui.pauseMenu;
 
 using namespace ui;
 
@@ -34,12 +35,22 @@ TEST_CASE("ButtonIndexAt renvoie le bouton sous le point", "[widgets]") {
     REQUIRE_FALSE(ButtonIndexAt(boxes, ScreenPos{960.0f, 25.0f}).has_value());
 }
 
-TEST_CASE("Le bouton Jouer est centre sous les cartes", "[startMenu]") {
-    // 340 x 80 : x de 790 à 1130, y de 770 à 850
-    REQUIRE(IsPlayButtonAt(ScreenPos{960.0f, 810.0f}));
-    REQUIRE(IsPlayButtonAt(ScreenPos{790.0f, 770.0f}));
-    REQUIRE_FALSE(IsPlayButtonAt(ScreenPos{960.0f, 500.0f}));    // sur une carte
-    REQUIRE_FALSE(IsPlayButtonAt(ScreenPos{1130.0f, 810.0f}));
+TEST_CASE("Les boutons Jouer et Quitter sont centres sous les cartes", "[startMenu]") {
+    // 2 boutons de 340 x 80 espacés de 30 : x de 605 à 1315, y de 770 à 850
+    REQUIRE(StartButtonAt(ScreenPos{775.0f, 810.0f}) == StartChoice::Play);
+    REQUIRE(StartButtonAt(ScreenPos{605.0f, 770.0f}) == StartChoice::Play);
+    REQUIRE(StartButtonAt(ScreenPos{1145.0f, 810.0f}) == StartChoice::Quit);
+    REQUIRE_FALSE(StartButtonAt(ScreenPos{960.0f, 810.0f}).has_value());   // entre les deux boutons
+    REQUIRE_FALSE(StartButtonAt(ScreenPos{775.0f, 500.0f}).has_value());   // sur une carte
+}
+
+TEST_CASE("Le menu de pause propose Continuer, Menu et Quitter", "[pauseMenu]") {
+    // 3 boutons de 340 x 70 espacés de 30 : x de 420 à 1500, y de 520 à 590
+    REQUIRE(PauseButtonAt(ScreenPos{590.0f, 555.0f}) == PauseChoice::Resume);
+    REQUIRE(PauseButtonAt(ScreenPos{960.0f, 555.0f}) == PauseChoice::Menu);
+    REQUIRE(PauseButtonAt(ScreenPos{1330.0f, 555.0f}) == PauseChoice::Quit);
+    REQUIRE_FALSE(PauseButtonAt(ScreenPos{775.0f, 555.0f}).has_value());   // entre deux boutons
+    REQUIRE_FALSE(PauseButtonAt(ScreenPos{960.0f, 400.0f}).has_value());   // sur le titre
 }
 
 TEST_CASE("Les 6 cartes de personnage sont alignees sous le titre", "[startMenu]") {
@@ -48,7 +59,7 @@ TEST_CASE("Les 6 cartes de personnage sont alignees sous le titre", "[startMenu]
     REQUIRE(CharacterCardAt(ScreenPos{504.0f, 500.0f}) == 1);
     REQUIRE(CharacterCardAt(ScreenPos{1720.0f, 700.0f}) == 5);
     REQUIRE_FALSE(CharacterCardAt(ScreenPos{352.0f, 500.0f}).has_value());   // entre deux cartes
-    REQUIRE_FALSE(CharacterCardAt(ScreenPos{960.0f, 810.0f}).has_value());   // sur Jouer
+    REQUIRE_FALSE(CharacterCardAt(ScreenPos{775.0f, 810.0f}).has_value());   // sur Jouer
     REQUIRE(CharacterPreviewCenter(0) == ScreenPos{200.0f, 400.0f});
     REQUIRE(CharacterPreviewCenter(5) == ScreenPos{1720.0f, 400.0f});
 }

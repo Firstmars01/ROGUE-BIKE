@@ -1,7 +1,7 @@
 # Rogue Bike
 
 Jeu de rôle tactique en temps réel en vue isométrique (pixel art 2.5D), réalisé en C++23 moderne (TP noté C++ Moderne, esimed).
-Le joueur, un motard, parcourt des quartiers générés procéduralement (places reliées par des rues), part d'une plaque d'égout, affronte des voyous et un chef de gang au milieu de joggeurs qui se promènent, puis rejoint la bouche de métro pour descendre à l'étage suivant.
+Le joueur choisit l'un des 6 personnages (motard, membre de gang, biker, pilote de cross, motarde, livreur), puis parcourt des quartiers générés procéduralement (places reliées par des rues), part d'une plaque d'égout, affronte des voyous et un chef de gang au milieu de joggeurs qui se promènent, puis rejoint la bouche de métro pour descendre à l'étage suivant.
 Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autre prépare le quartier suivant.
 
 ## Technologies
@@ -33,8 +33,9 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── Exceptions.ixx / Exceptions.cpp             # core.exceptions : GameException
 │   │   ├── Grid.ixx / Grid.cpp                         # core.grid : GridPos, Direction, TileType, Grid
 │   │   ├── Attacks.ixx / Attacks.cpp                   # core.attacks : Attack, zones d'effet, ligne de vue, Cooldown
-│   │   ├── Pathfinding.ixx / Pathfinding.cpp           # core.pathfinding : ReachableTiles (parcours en largeur)
-│   │   ├── Entities.ixx / Entities.cpp                 # core.entities : Entity -> Player, Civilian ; Entity -> Hostile -> Enemy, Boss
+│   │   ├── Pathfinding.ixx / Pathfinding.cpp           # core.pathfinding : zones de déplacement (marche, lignes droites, diagonales, saut)
+│   │   ├── Entities.ixx / Entities.cpp                 # core.entities : Entity -> Player (abstraite), Civilian ; Entity -> Hostile -> Enemy, Boss
+│   │   ├── Characters.ixx / Characters.cpp             # core.characters : les 6 personnages jouables (classes dérivées de Player)
 │   │   ├── DungeonGenerator.ixx / DungeonGenerator.cpp # core.dungeonGenerator : Room, Dungeon, génération
 │   │   ├── DungeonPreloader.ixx / DungeonPreloader.cpp # core.dungeonPreloader : thread qui prépare le quartier suivant
 │   │   ├── Wander.ixx / Wander.cpp                     # core.wander : règles des pas des civils (fonctions pures)
@@ -44,7 +45,8 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── IsoMath.ixx                       # ui.isoMath : projection grille <-> écran, caméra (constexpr)
 │   │   ├── Effects.ixx / Effects.cpp         # ui.effects : effets des attaques (logique pure, sans raylib)
 │   │   ├── Widgets.ixx / Widgets.cpp         # ui.widgets : voile, texte centré, boutons (communs aux écrans)
-│   │   ├── StartMenu.ixx / StartMenu.cpp     # ui.startMenu : menu de démarrage (titre, bouton Jouer)
+│   │   ├── StartMenu.ixx / StartMenu.cpp     # ui.startMenu : menu de démarrage (choix du personnage, bouton Jouer)
+│   │   ├── PauseMenu.ixx / PauseMenu.cpp     # ui.pauseMenu : menu de pause (Continuer, Menu, Quitter)
 │   │   ├── DeathScreen.ixx / DeathScreen.cpp # ui.deathScreen : écran de mort (statistiques, boutons)
 │   │   ├── Window.ixx / Window.cpp           # ui.window : fenêtre RAII + canevas virtuel 1920x1080
 │   │   ├── Renderer.ixx / Renderer.cpp       # ui.renderer : sprites (RAII), ordre du peintre, repères, surcouches
@@ -57,6 +59,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
     ├── AttacksTests.cpp
     ├── PathfindingTests.cpp
     ├── EntitiesTests.cpp
+    ├── CharactersTests.cpp
     ├── DungeonGeneratorTests.cpp
     ├── IsoMathTests.cpp
     ├── EffectsTests.cpp
@@ -105,18 +108,24 @@ python tools/GenerateSprites.py
 
 | Action | Effet |
 |---|---|
-| Menu de démarrage : clic sur « Jouer » | Lance la partie |
+| Menu de démarrage : clic sur une carte | Choisit le personnage (le motard est choisi par défaut) |
+| Menu de démarrage : clic sur « Jouer » | Lance la partie avec le personnage choisi |
+| Menu de démarrage : clic sur « Quitter » | Quitte le jeu |
 | Survol de la souris | La case visée est éclaircie |
 | Clic gauche sur une case bleue (aucune attaque choisie) | Le joueur s'y téléporte (un clic hors de la zone ne fait rien) |
-| `1`, `2`, `3` ou clic sur un bouton en bas | Choisit le Coup de casque, le Klaxon ou le Cocktail (un second appui annule) |
-| Clic gauche avec une attaque choisie | Attaque la case visée (le Klaxon frappe toujours autour du joueur) ; retour au déplacement si l'attaque part |
+| `1`, `2`, `3` ou clic sur un bouton en bas | Choisit l'une des 3 attaques du personnage (un second appui annule) |
+| Clic gauche avec une attaque choisie | Attaque la case visée (une attaque de portée 0 frappe toujours autour du joueur) ; retour au déplacement si l'attaque part |
 | Clic droit | Annule l'attaque choisie |
 | Molette | Zoom par paliers x1 à x4 (x1 : vue fixe de toute la carte ; à partir de x2 : caméra centrée sur le joueur) |
 | `R` | Génère le quartier suivant (graine + 1) et replace tout le monde |
 | Écran de mort : `Entrée` ou bouton « Rejouer » | Relance le même quartier (même graine) |
 | Écran de mort : `R` ou bouton « Nouveau quartier » | Lance le quartier suivant (graine + 1) |
+| Écran de mort : `M` ou bouton « Menu » | Revient au menu de démarrage (choix du personnage) |
 | Écran de mort : bouton « Quitter » | Quitte le jeu |
-| `Échap` ou la croix | Quitte le jeu |
+| `Échap` pendant la partie | Ouvre le menu de pause (partie figée) |
+| Pause : `Échap` ou bouton « Continuer » | Reprend la partie |
+| Pause : bouton « Menu » | Abandonne la partie et revient au menu de démarrage |
+| Pause : bouton « Quitter » | Quitte le jeu |
 
 ### Affichage
 
@@ -128,12 +137,12 @@ python tools/GenerateSprites.py
 
 | Entité | Sprite | PV | Attaques | Règles |
 |---|---|---|---|---|
-| Joueur (motard) | Motard à pied, casque rouge ; barre verte | 100 | Casque, Klaxon, Cocktail | Part de la plaque d'égout ; se déplace d'au plus `speed` = 4 cases en marchant |
+| Joueur (6 personnages au choix) | Voir « Personnages » ; barre verte | 100 | 3 par personnage | Part de la plaque d'égout ; zone de déplacement propre à son personnage |
 | Ennemi (voyou rapide ou costaud, au hasard) | Rapide : sweat vert en trottinette ; costaud : blouson bordeaux en rollers ; barre rouge | 75 | Couteau (rapide) ou Batte (costaud) | 2 à 5 par salle selon sa surface (5x5 : 2, 10x10 : 5) ; jamais dans la salle de départ ni dans celle du boss |
 | Civil (joggeur) | Débardeur turquoise et bandeau, en pleine course ; barre bleu clair | 30 | Aucune | 1 à 3 par salle de voyous selon sa surface (5x5 : 1, 10x10 : 3), jamais sur un voyou ; avance d'une case toutes les 0,8 s, au hasard, sans quitter sa salle |
 | Boss (chef de gang) | Cycliste en maillot jaune sur son vélo (sur ses 2x2 cases) ; barre rouge large | 1000 | Onde de choc | Occupe 2x2 cases, collé à la bouche de métro du côté d'où arrive le couloir ; seul dans sa salle (au moins 8x8) |
 
-- La zone de déplacement du joueur s'affiche en bleu : cases atteignables en marchant (murs contournés) en au plus 4 pas.
+- La zone de déplacement du joueur s'affiche en bleu (forme et taille selon le personnage).
 - Les ennemis, les civils et le boss sont des obstacles : le joueur ne peut ni s'arrêter sur leurs cases ni passer à travers. La sortie reste toujours accessible en contournant le boss. Les adversaires ne sautent jamais sur un civil, et un civil ne marche jamais sur une autre entité ni sur la sortie.
 - Les civils sont blessés par les attaques du joueur comme par les frappes des voyous et du boss. Chaque civil tué **par le joueur** lui rend 10 PV (sans dépasser 100).
 - Les adversaires ne marchent pas : ils frappent leur zone à intervalle régulier puis sautent sur une autre case de leur salle.
@@ -151,15 +160,51 @@ python tools/GenerateSprites.py
 - Le dessin d'une image prépare d'abord des tables indexées par case (surcouches, rues, cases à ne pas cacher, entité à dessiner) : chaque case est ensuite traitée en temps constant, sans reparcourir les listes d'entités.
 - Le quartier de démo est toujours le même (graine fixe `dungeonSeed` dans `core.config`).
 
-### Attaques (modules `core.attacks`, `core.entities` et `core.game`)
+### Personnages (modules `core.entities`, `core.characters` et `core.pathfinding`)
+
+Héritage : `Entity` → `Player` (classe abstraite) → 6 classes `final`. `Player` gère ce qui est commun (100 PV, cooldowns, immobilisation, délai de déplacement en combat, `TryMoveTo`, `MoveTiles`) ; chaque personnage redéfinit `GetName`, `GetSpeed`, `GetAttacks` et `GetMoveStyle`. La partie possède le joueur par un `std::unique_ptr<Player>` créé par `MakePlayer(CharacterKind, case)`, et tout le jeu (zone, attaques, barre d'attaques, cartes du menu) passe par la classe de base.
+
+Règle d'équilibrage : plus un personnage est rapide, moins il frappe fort, et plus ses cooldowns et son immobilisation sont courts (vérifié par les tests).
+
+| Personnage (classe) | Sprite | Vitesse | Zone | Attaques (dégâts) |
+|---|---|---|---|---|
+| Motard (`Biker`, par défaut) | Casque intégral rouge, blouson noir | 4 | Marche | Coup de casque (25), Klaxon (20), Cocktail (40) |
+| Membre de gang (`GangMember`) | Bandana rouge, sweat gris | 3 | Marche | Poing américain (35), Bouteille (45), Batte cloutée (40) |
+| Biker (`ChopperBiker`) | Bandana noir, lunettes, barbe, gilet en cuir | 2 | Lignes droites | Clé à molette (45), Moteur rugissant (35), Bidon d'essence (70) |
+| Pilote de cross (`MotocrossRider`) | Casque et maillot orange, lunettes jaunes | 5 | Saut | Guidon (20), Gerbe de boue (16), Atterrissage (25) |
+| Motarde (`FemaleBiker`) | Casque rose, queue de cheval, cuir noir | 6 | Lignes droites | Botte (15), Chaîne (12), Pétard (20) |
+| Livreur (`DeliveryRider`) | Casque bleu, sac de livraison vert | 7 | Diagonales | Sac (12), Dérapage (10), Colis lancé (18) |
+
+Formes de zone (`MoveStyle`, fonctions pures de `core.pathfinding`) :
+- **Marche** : au plus N pas, murs et obstacles contournés (parcours en largeur) ;
+- **Lignes droites** : jusqu'à N cases dans les 4 directions, arrêt avant le premier mur ou obstacle ;
+- **Diagonales** : pareil dans les 4 diagonales ;
+- **Saut** : toute case libre à N cases au plus, par-dessus les entités mais jamais à travers un mur (ligne de vue).
+
+### Attaques (modules `core.attacks`, `core.characters` et `core.game`)
 
 Portée et zones carrées mesurées en cases, diagonales comprises (distance de Tchebychev). Les murs bloquent la ligne de vue et la zone d'effet. Temps en secondes (`std::chrono`).
 
 | Qui | Attaque | Portée | Zone | Dégâts | Cooldown | Immobilisation |
 |---|---|---|---|---|---|---|
-| Joueur | Coup de casque | 1 | 1 case | 25 | 0,5 s | 1 s |
-| Joueur | Klaxon | 0 (autour de lui) | carré de rayon 2 | 20 | 3 s | 1,5 s |
-| Joueur | Cocktail | 5 | croix de rayon 1 | 40 | 5 s | 2 s |
+| Motard | Coup de casque | 1 | 1 case | 25 | 0,5 s | 1 s |
+| Motard | Klaxon | 0 (autour de lui) | carré de rayon 2 | 20 | 3 s | 1,5 s |
+| Motard | Cocktail | 5 | croix de rayon 1 | 40 | 5 s | 2 s |
+| Membre de gang | Poing américain | 1 | 1 case | 35 | 0,7 s | 1,2 s |
+| Membre de gang | Bouteille | 4 | 1 case | 45 | 3 s | 1,5 s |
+| Membre de gang | Batte cloutée | 0 | carré de rayon 1 | 40 | 4 s | 1,5 s |
+| Biker | Clé à molette | 1 | 1 case | 45 | 1 s | 1,5 s |
+| Biker | Moteur rugissant | 0 | carré de rayon 2 | 35 | 4 s | 2 s |
+| Biker | Bidon d'essence | 4 | croix de rayon 2 | 70 | 7 s | 2,5 s |
+| Pilote de cross | Guidon | 1 | 1 case | 20 | 0,5 s | 0,6 s |
+| Pilote de cross | Gerbe de boue | 3 | croix de rayon 1 | 16 | 2,5 s | 1 s |
+| Pilote de cross | Atterrissage | 0 | carré de rayon 1 | 25 | 4 s | 1 s |
+| Motarde | Botte | 1 | 1 case | 15 | 0,4 s | 0,4 s |
+| Motarde | Chaîne | 0 | carré de rayon 1 | 12 | 1,5 s | 0,6 s |
+| Motarde | Pétard | 4 | croix de rayon 1 | 20 | 3 s | 0,8 s |
+| Livreur | Sac | 1 | 1 case | 12 | 0,3 s | 0,3 s |
+| Livreur | Dérapage | 0 | carré de rayon 1 | 10 | 1,5 s | 0,5 s |
+| Livreur | Colis lancé | 5 | 1 case | 18 | 2 s | 0,5 s |
 | Ennemi rapide | Couteau | autour de lui | carré de rayon 1 | 8 | 2 s | - |
 | Ennemi lourd | Batte | autour de lui | carré de rayon 2 | 25 | 5 s | - |
 | Boss | Onde de choc | autour de lui | carré de rayon 3 | 40 | 4 s | - |
@@ -186,24 +231,36 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 | Klaxon | Onde bleue sur chaque case, propagée depuis le joueur (0,1 s par case) | environ 0,65 s |
 | Cocktail | Bouteille lancée en cloche (0,4 s), puis flammes sur la croix, braises et fumée | flammes pendant l'immobilisation (2 s) |
 | Couteau | Entaille blanche sur chaque case | 0,25 s |
+| Coups au corps à corps des personnages (Guidon, Botte, Poing américain, Clé à molette) | Impact, avec d'autant plus d'étincelles ou de poussière que le coup est fort | 0,3 à 0,4 s |
+| Sac (livreur) | Arc de mouvement et poussière | 0,25 s |
+| Dérapage, Chaîne, Atterrissage, Batte cloutée, Moteur rugissant | Poussière et fumée, anneau de chaîne, choc au sol, choc et entaille, ondes de fumée ; propagés depuis le personnage | 0,4 à 1,2 s |
+| Colis, Pétard, Gerbe de boue, Bouteille, Bidon d'essence | L'objet vole en cloche (0,3 ou 0,4 s) puis : impact, explosion, flaque de boue, éclats de verre, flammes (2,5 s pour le bidon) | jusqu'à la fin des flammes |
 | Batte | Choc au sol et poussière, propagés depuis le voyou | environ 0,5 s |
 | Onde de choc (boss) | Onde orange sur chaque case et poussière, propagées depuis le boss | environ 0,8 s |
 
 - Chaque entité touchée clignote en rouge (0,3 s) et un chiffre de dégâts monte au-dessus d'elle en s'effaçant : jaune sur un adversaire, rouge sur le joueur, bleu clair sur un civil. Il apparaît quand l'effet atteint sa case (arrivée du cocktail, passage de l'onde).
 - Sprites `fx_*.png` générés par `tools/GenerateSprites.py`. Particules : trajectoire calculée (`départ + vitesse × t + gravité × t² / 2`), taille et opacité selon l'avancement ; fonctions `constexpr` testées sans raylib.
+- Un objet lancé (`ProjectileOf`) retombe exactement au centre de la case visée, et l'effet d'arrivée attend la fin du vol (vérifié par les tests pour les 21 attaques).
 - Les effets sont purement visuels : les dégâts sont appliqués par `core` au moment de la frappe.
 
 ### Menu de démarrage (module `ui.startMenu`)
 
-- Au lancement, le premier quartier est affiché figé et assombri, avec le titre « ROGUE BIKE », le sous-titre « Survivre au quartier » et un bouton « Jouer » (encadré en jaune au survol).
-- La partie ne démarre qu'au clic sur « Jouer » : rien ne bouge avant, et aucune autre commande n'est active (Échap quitte toujours le jeu).
+- Au lancement, le premier quartier est affiché figé et assombri, avec le titre « ROGUE BIKE », le sous-titre « Survivre au quartier », « Choisis ton personnage », une carte par personnage et le bouton « Jouer ».
+- Chaque carte montre le sprite du personnage (agrandi 4 fois), son nom, sa vitesse, sa forme de zone et ses 3 attaques avec leurs dégâts, lus à travers `Player&`. La carte choisie a une bordure jaune épaisse, la carte survolée s'éclaircit ; le motard est présélectionné.
+- La partie ne démarre qu'au clic sur « Jouer », avec le personnage choisi : rien ne bouge avant. Le bouton « Quitter », à côté de « Jouer », ferme le jeu (Échap ne fait rien dans ce menu). Le choix est conservé pour « Rejouer », « Nouveau quartier » et `R`.
 - Le menu et l'écran de mort partagent le module `ui.widgets` (voile, texte centré avec ombre, rangée de boutons centrée) : même style de boutons, pas de code dupliqué.
+
+### Menu de pause (module `ui.pauseMenu`)
+
+- Échap ne ferme plus la fenêtre (`SetExitKey(KEY_NULL)`) : pendant la partie, il ouvre le menu de pause. Dans le menu de démarrage et sur l'écran de mort, il ne fait rien.
+- Pendant la pause, tout est figé (voyous, civils, compteurs, cooldowns, effets, temps de survie) : la partie n'est plus mise à jour. Un voile sombre couvre la partie, avec le titre « PAUSE » et 3 boutons : « Continuer » (ou Échap), « Menu » (abandon direct de la partie, retour au choix du personnage) et « Quitter ».
+- Le jeu se quitte uniquement par un bouton « Quitter » (menu de démarrage, pause, écran de mort) : la boucle s'arrête proprement et les textures, la fenêtre et les threads sont libérés normalement.
 
 ### Écran de mort (modules `core.game` et `ui.deathScreen`)
 
 - `core::Game` tient des statistiques (`GameStats`, via `GetStats()`) : ennemis tués, civils tués (par le joueur ou par les adversaires), dégâts réellement infligés aux adversaires et reçus (un ennemi à 10 PV touché par le cocktail ne compte que 10), temps survécu (arrêté à la mort), chef de gang vaincu ou non.
-- 1 s après la mort (pour voir le dernier coup), un voile rouge semi-transparent couvre la carte figée, avec le titre « VOUS ETES MORT », les statistiques et 3 boutons : « Rejouer », « Nouveau quartier », « Quitter ». Le bouton sous la souris est encadré en jaune.
-- Pendant l'écran de mort, seules ses commandes sont actives. Une nouvelle partie remet à zéro la partie, les statistiques, les effets, la visée et l'écran.
+- 1 s après la mort (pour voir le dernier coup), un voile rouge semi-transparent couvre la carte figée, avec le titre « VOUS ETES MORT », les statistiques et 4 boutons : « Rejouer », « Nouveau quartier », « Menu » (retour au choix du personnage), « Quitter ». Le bouton sous la souris est encadré en jaune.
+- Pendant l'écran de mort, seules ses commandes sont actives (Échap ne fait rien). Une nouvelle partie remet à zéro la partie, les statistiques, les effets, la visée et l'écran.
 
 ### Threads (modules `core.wanderWorker` et `core.dungeonPreloader`)
 
@@ -221,7 +278,7 @@ raylib ne dessine que depuis le thread principal, et la partie n'est jamais part
 
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons, les clics et le bouton « Jouer » ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
 
 ## Conventions de code
 
@@ -230,6 +287,7 @@ Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du 
 - Chaque module est séparé en interface `.ixx` (déclarations commentées : rôle, paramètres, retour) et implémentation `.cpp` (`module nom;`, commentaires sur les étapes importantes uniquement) ; seules les constantes et fonctions `constexpr` restent dans l'interface
 - Pas de code mort ni de code dupliqué
 - `struct` uniquement pour les données sans code (`GridPos`, `Dungeon`, `SceneView`), `class` pour le reste
+- Polymorphisme : classes de base abstraites (`Entity`, `Player`, `Hostile`), classes concrètes `final`, appels à travers la classe de base
 - `const` sur les paramètres, y compris dans les déclarations des `.ixx`
 - Initialisation `{}`, `auto`, `const` dès que possible
 - Gestion mémoire : `std::unique_ptr` pour la possession, références pour l'accès ; aucun `new`/`delete`, ni `std::shared_ptr`/`std::weak_ptr` ; pas de `std::span`

@@ -58,6 +58,8 @@ namespace ui {
         // Plein écran sans bordure : aucune barre de titre ne réduit la zone d'affichage
         ToggleBorderlessWindowed();
         SetTargetFPS(targetFps);
+        // Échap ne ferme plus la fenêtre : le jeu s'en sert pour la pause (on quitte par un bouton Quitter)
+        SetExitKey(KEY_NULL);
         canvas = std::make_unique<Canvas>(width, height);
     }
 

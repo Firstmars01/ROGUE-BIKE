@@ -143,3 +143,12 @@ TEST_CASE("Les zones sont vides sans portee ou depuis une case non praticable", 
     REQUIRE(JumpTiles(grid, GridPos{2, 2}, 2).empty());
     REQUIRE(JumpTiles(grid, GridPos{1, 1}, -1).empty());
 }
+
+TEST_CASE("MoveZone appelle la forme demandee", "[pathfinding]") {
+    const auto grid = MakeOpenGrid(11, 11);
+    const auto start = GridPos{5, 5};
+    REQUIRE(MoveZone(MoveStyle::Walk, grid, start, 3) == ReachableTiles(grid, start, 3));
+    REQUIRE(MoveZone(MoveStyle::StraightLines, grid, start, 3) == StraightLineTiles(grid, start, 3));
+    REQUIRE(MoveZone(MoveStyle::Diagonals, grid, start, 3) == DiagonalTiles(grid, start, 3));
+    REQUIRE(MoveZone(MoveStyle::Jump, grid, start, 3) == JumpTiles(grid, start, 3));
+}

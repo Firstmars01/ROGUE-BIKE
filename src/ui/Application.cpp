@@ -52,6 +52,14 @@ namespace ui {
             HandleDeathScreenInput();
             return;
         }
+        if (paused) {
+            HandlePauseInput();
+            return;
+        }
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            paused = true;
+            return;
+        }
 
         // Ce qui est sous la souris : un bouton d'attaque, sinon une case praticable
         const auto mouse = window.MousePosition();
@@ -94,17 +102,48 @@ namespace ui {
     void Application::HandleStartMenuInput() {
         const auto mouse = window.MousePosition();
         hoveredCard = CharacterCardAt(mouse);
-        playHovered = IsPlayButtonAt(mouse);
+        hoveredStartButton = StartButtonAt(mouse);
         if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             return;
         }
         if (hoveredCard) {
             character = core::allCharacters[*hoveredCard];
-        } else if (playHovered) {
+        } else if (hoveredStartButton == StartChoice::Play) {
             // Même quartier, avec le personnage choisi
             StartGame(seed);
             inStartMenu = false;
+        } else if (hoveredStartButton == StartChoice::Quit) {
+            quitRequested = true;
         }
+    }
+
+    void Application::HandlePauseInput() {
+        hoveredPauseButton = PauseButtonAt(window.MousePosition());
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            Apply(PauseChoice::Resume);
+        } else if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && hoveredPauseButton) {
+            Apply(*hoveredPauseButton);
+        }
+    }
+
+    void Application::Apply(const PauseChoice choice) {
+        switch (choice) {
+            case PauseChoice::Resume:
+                paused = false;
+                break;
+            case PauseChoice::Menu:
+                ReturnToMenu();
+                break;
+            case PauseChoice::Quit:
+                quitRequested = true;
+                break;
+        }
+    }
+
+    void Application::ReturnToMenu() {
+        // Partie neuve et figée derrière le menu ; Jouer la relancera avec le personnage choisi
+        StartGame(seed);
+        inStartMenu = true;
     }
 
     void Application::HandleDeathScreenInput() {
@@ -129,9 +168,7 @@ namespace ui {
                 StartGame(seed + 1);
                 break;
             case DeathChoice::Menu:
-                // Partie neuve et figée derrière le menu ; Jouer la relancera avec le personnage choisi
-                StartGame(seed);
-                inStartMenu = true;
+                ReturnToMenu();
                 break;
             case DeathChoice::Quit:
                 quitRequested = true;
@@ -146,6 +183,8 @@ namespace ui {
         effects.Clear();
         selectedAttack.reset();
         hoveredDeathButton.reset();
+        hoveredPauseButton.reset();
+        paused = false;
         timeSinceDeath = core::Seconds{0.0f};
     }
 
@@ -154,7 +193,7 @@ namespace ui {
     }
 
     void Application::Update(const core::Seconds elapsed) {
-        if (inStartMenu) {
+        if (inStartMenu || paused) {
             return;
         }
         game.Update(elapsed);
@@ -197,7 +236,7 @@ namespace ui {
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
                                      hoveredTile, effects});
         if (inStartMenu) {
-            DrawStartMenu(roster, static_cast<std::size_t>(character), hoveredCard, playHovered);
+            DrawStartMenu(roster, static_cast<std::size_t>(character), hoveredCard, hoveredStartButton);
             for (auto index = std::size_t{0}; index < core::allCharacters.size(); ++index) {
                 renderer.DrawCharacterPreview(core::allCharacters[index], CharacterPreviewCenter(index), characterPreviewScale);
             }
@@ -208,7 +247,7 @@ namespace ui {
         // Sans accents : la police par défaut de raylib ne les gère pas
         const auto help = std::format("Graine : {}   |   Zoom : x{} (molette)   |   Clic gauche : se deplacer / attaquer"
                                       "   |   1-2-3 : choisir une attaque   |   Clic droit : annuler   |   R : nouveau donjon"
-                                      "   |   Echap : quitter", seed, renderer.GetZoom());
+                                      "   |   Echap : pause", seed, renderer.GetZoom());
         DrawText(help.c_str(), helpMargin, helpMargin, helpFontSize, RAYWHITE);
         // Quartier suivant préparé par le thread de core::DungeonPreloader
         const auto next = std::format("Quartier suivant : {}", preloader.IsReady(seed + 1) ? "pret" : "en preparation");
@@ -216,6 +255,8 @@ namespace ui {
 
         if (IsDeathScreenShown()) {
             DrawDeathScreen(game.GetStats(), hoveredDeathButton);
+        } else if (paused) {
+            DrawPauseMenu(hoveredPauseButton);
         }
     }
 

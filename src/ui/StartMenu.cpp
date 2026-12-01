@@ -35,19 +35,21 @@ namespace ui {
         constexpr int cardTextFontSize{20};
         constexpr int cardAttackFontSize{18};
 
-        constexpr std::string_view playLabel{"Jouer"};
-        constexpr float playWidth{340.0f};
-        constexpr float playHeight{80.0f};
-        constexpr float playTop{770.0f};
+        // Boutons Jouer et Quitter, centrés sous les cartes (ordre de StartChoice)
+        constexpr std::array<std::string_view, 2> startLabels{"Jouer", "Quitter"};
+        constexpr float startButtonWidth{340.0f};
+        constexpr float startButtonHeight{80.0f};
+        constexpr float startButtonGap{30.0f};
+        constexpr float startButtonsTop{770.0f};
 
         // Renvoie les rectangles des cartes (ordre de core::allCharacters)
         std::vector<ButtonBox> CardBoxes() {
             return CenteredRow(core::allCharacters.size(), cardWidth, cardHeight, cardGap, cardsTop);
         }
 
-        // Renvoie le rectangle du bouton Jouer (seul bouton, centré)
-        ButtonBox PlayBox() {
-            return CenteredRow(1, playWidth, playHeight, 0.0f, playTop).front();
+        // Renvoie les rectangles des boutons (ordre de StartChoice)
+        std::vector<ButtonBox> StartBoxes() {
+            return CenteredRow(startLabels.size(), startButtonWidth, startButtonHeight, startButtonGap, startButtonsTop);
         }
 
         // Dessine le texte de la carte box pour player : nom, vitesse, zone, puis ses attaques
@@ -69,7 +71,7 @@ namespace ui {
     }
 
     void DrawStartMenu(const std::vector<std::unique_ptr<core::Player>>& roster, const std::size_t selected,
-                       const std::optional<std::size_t> hoveredCard, const bool playHovered) {
+                       const std::optional<std::size_t> hoveredCard, const std::optional<StartChoice> hoveredButton) {
         DrawVeil(menuVeilColor);
         DrawCenteredText("ROGUE BIKE", menuTitleTop, menuTitleFontSize, menuTitleColor);
         DrawCenteredText("Survivre au quartier", menuSubtitleTop, menuSubtitleFontSize, menuSubtitleColor);
@@ -80,7 +82,10 @@ namespace ui {
             DrawPanel(boxes[index], index == selected, hoveredCard == index);
             DrawCardText(boxes[index], *roster[index]);
         }
-        DrawButton(PlayBox(), playLabel, playHovered);
+        const auto buttons = StartBoxes();
+        for (auto index = std::size_t{0}; index < buttons.size(); ++index) {
+            DrawButton(buttons[index], startLabels[index], hoveredButton && static_cast<std::size_t>(*hoveredButton) == index);
+        }
     }
 
     std::optional<std::size_t> CharacterCardAt(const ScreenPos screen) {
@@ -92,8 +97,9 @@ namespace ui {
         return ScreenPos{box.topLeft.x + box.width / 2.0f, box.topLeft.y + previewTop};
     }
 
-    bool IsPlayButtonAt(const ScreenPos screen) {
-        return Contains(PlayBox(), screen);
+    std::optional<StartChoice> StartButtonAt(const ScreenPos screen) {
+        const auto index = ButtonIndexAt(StartBoxes(), screen);
+        return index ? std::optional{static_cast<StartChoice>(*index)} : std::nullopt;
     }
 
     std::string_view MoveStyleLabel(const core::MoveStyle style) noexcept {
