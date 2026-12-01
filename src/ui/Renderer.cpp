@@ -74,7 +74,15 @@ namespace ui {
         // Fichiers des sprites d'effets, dans l'ordre de EffectSprite
         constexpr std::array<std::string_view, effectSpriteCount> effectFiles{
             "fx_impact.png", "fx_ring.png", "fx_shock.png", "fx_slash.png", "fx_smash.png", "fx_bottle.png",
-            "fx_flame.png", "fx_spark.png", "fx_ember.png", "fx_dust.png", "fx_smoke.png"
+            "fx_flame.png", "fx_spark.png", "fx_ember.png", "fx_dust.png", "fx_smoke.png", "fx_swoosh.png",
+            "fx_parcel.png", "fx_chain.png", "fx_firecracker.png", "fx_blast.png", "fx_mudball.png", "fx_mud.png",
+            "fx_glassbottle.png", "fx_glass.png", "fx_exhaust.png", "fx_can.png"
+        };
+
+        // Sprites des personnages jouables, dans l'ordre de core::CharacterKind
+        constexpr std::array<std::string_view, core::allCharacters.size()> characterFiles{
+            "player.png", "player_gang.png", "player_chopper.png", "player_motocross.png", "player_female.png",
+            "player_delivery.png"
         };
 
         // Charge un sprite par fichier de files, depuis directory (dans l'ordre de files)
@@ -94,7 +102,7 @@ namespace ui {
         TileSprite manhole;
         TileSprite metro;
         std::array<TileSprite, 3> buildings;   // Brique, béton, crépi
-        TileSprite player;                      // Motard à pied
+        std::array<TileSprite, core::allCharacters.size()> characters;   // Personnages jouables (ordre de CharacterKind)
         TileSprite fastEnemy;                   // Voyou en trottinette
         TileSprite heavyEnemy;                  // Voyou en rollers
         TileSprite civilian;                    // Joggeur
@@ -111,12 +119,17 @@ namespace ui {
               buildings{TileSprite{directory / "building_brick.png"},
                         TileSprite{directory / "building_concrete.png"},
                         TileSprite{directory / "building_stucco.png"}},
-              player{directory / "player.png"},
+              characters{LoadSprites(directory, characterFiles, std::make_index_sequence<core::allCharacters.size()>{})},
               fastEnemy{directory / "enemy_fast.png"},
               heavyEnemy{directory / "enemy_heavy.png"},
               civilian{directory / "civilian.png"},
               boss{directory / "boss.png"},
               effects{LoadSprites(directory, effectFiles, std::make_index_sequence<effectSpriteCount>{})} {}
+
+        // Renvoie le sprite du personnage kind
+        const TileSprite& CharacterAt(const core::CharacterKind kind) const {
+            return characters[static_cast<std::size_t>(kind)];
+        }
 
         // Renvoie le sprite de l'effet sprite
         const TileSprite& EffectAt(const EffectSprite sprite) const {
@@ -475,7 +488,7 @@ namespace ui {
                 case OccupantKind::Player: {
                     const auto& player = scene.player;
                     const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < center.x;
-                    DrawCharacter(center, player, sprites.player, facesLeft,
+                    DrawCharacter(center, player, sprites.CharacterAt(scene.character), facesLeft,
                                   TintAt(scene.effects, player.GetPosition(), player.IsLocked() ? lockedTint : WHITE), playerBar);
                     break;
                 }

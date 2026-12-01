@@ -8,6 +8,7 @@ export module ui.application;
 import core.grid;
 import core.attacks;
 import core.game;
+import core.characters;
 import core.dungeonPreloader;
 import ui.window;
 import ui.renderer;
@@ -72,6 +73,7 @@ export namespace ui {
         // Ordre important : la fenêtre est créée avant le renderer (textures) et détruite après
         Window window;
         std::uint32_t seed;
+        core::CharacterKind character{core::CharacterKind::Biker};   // Personnage du joueur (avant game : sert à la créer)
         core::Game game;
         core::DungeonPreloader preloader;                 // Thread qui prépare le quartier suivant
         Renderer renderer;

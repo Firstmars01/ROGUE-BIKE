@@ -1,7 +1,7 @@
 # Générateur des sprites pixel art isométriques de Rogue Bike (tuiles 32x16).
 # Produit des PNG transparents dans assets/sprites/ : sol (asphalte, pavés), trottoir,
 # plaque d'égout (départ), bouche de métro (arrivée), 3 variantes d'immeubles et les personnages
-# (motard, voyou en trottinette, voyou en rollers, joggeur civil, boss cycliste), ainsi que les effets des attaques
+# (6 personnages jouables, voyou en trottinette, voyou en rollers, joggeur civil, boss cycliste), ainsi que les effets des attaques
 # (fichiers fx_*.png : impact, ondes, entaille, choc, cocktail, flamme, particules). Usage : python tools/GenerateSprites.py
 # Dépendance : Pillow (pip install pillow). Les PNG générés sont versionnés : ce script
 # ne sert qu'à les régénérer ou les modifier.
@@ -294,6 +294,132 @@ HEAVY_ENEMY = [
 ]
 HEAVY_COLORS = {"b": (40, 40, 48), "B": (200, 60, 60), "j": (120, 30, 40), "J": (80, 18, 26)}
 
+# ----- Personnages jouables (en plus du motard) -----
+
+# Membre de gang : bandana rouge, sweat gris, jean
+GANG = [
+    "......kkkkk.....",
+    ".....krrrrrk....",
+    "....krrrrrrRk...",
+    "....kffffffRR...",
+    "....kffffefk....",
+    "....kffffffk....",
+    ".....kffffk.....",
+    "....khhhhhhhk...",
+    "...khhhhhhhhhk..",
+    "...khHhhhhhHhk..",
+    "...khHhHHhhHhk..",
+    "...kfHhhhhhHfk..",
+    "....kHhhhhhHk...",
+    ".....kpppppk....",
+    ".....kpp.ppk....",
+    ".....kpp.ppk....",
+    ".....kpp.ppk....",
+    "....kggg.gggk...",
+    "....kkkk.kkkk...",
+]
+GANG_COLORS = {"r": (200, 30, 40), "R": (140, 20, 30), "h": (90, 90, 100), "H": (60, 60, 70)}
+
+# Biker à chopper : bandana noir, lunettes de soleil, barbe, gilet en cuir sur t-shirt blanc, bottes
+CHOPPER = [
+    "......kkkkkk......",
+    ".....kbbbbbbk.....",
+    "....kbbbbbbbbk....",
+    "....kffffffffk....",
+    "....kfsssfsssk....",
+    "....kffffffffk....",
+    "....kBBffffBBk....",
+    "....kBBBBBBBBk....",
+    ".....kBBBBBBk.....",
+    "...kkllltttlllkk..",
+    "..kfllllttlllllfk.",
+    "..kfllllttlllllfk.",
+    "..kfllllttlllllfk.",
+    "..kkllllllllllkk..",
+    "....kpppppppppk...",
+    "....kppppkppppk...",
+    "....kpppk.kpppk...",
+    "....kpppk.kpppk...",
+    "...kggggk.kggggk..",
+    "...kkkkkk.kkkkkk..",
+]
+CHOPPER_COLORS = {"b": (25, 25, 30), "s": (10, 10, 15), "B": (110, 80, 55), "l": (40, 32, 30), "t": (235, 235, 235)}
+
+# Pilote de cross : casque orange à bande blanche, lunettes jaunes, maillot orange, pantalon blanc, bottes
+MOTOCROSS = [
+    ".....kkkkkk.....",
+    "....koooooook...",
+    "...kooxxxxoooo..",
+    "...koooooooyyk..",
+    "...koooooooyyk..",
+    "...kOooooooookk.",
+    "....kOOOOOOOk...",
+    "....kooxxxxook..",
+    "...koooxxxxoook.",
+    "...koOoxxxxoOok.",
+    "...koOoooooooOk.",
+    "...kgOoooooooOgk",
+    "....kOoooooooOk.",
+    ".....kxxxxxk....",
+    ".....kxx.xxk....",
+    ".....kxx.xxk....",
+    ".....kxx.xxk....",
+    "....kggg.gggk...",
+    "....kggg.gggk...",
+    "....kkkk.kkkk...",
+]
+MOTOCROSS_COLORS = {"o": (240, 120, 30), "O": (180, 80, 20), "x": (240, 240, 240), "y": (250, 210, 60)}
+
+# Motarde : casque rose, queue de cheval, blouson de cuir noir
+FEMALE_BIKER = [
+    "......kkkkk.....",
+    ".....knnnnnk....",
+    "....knnnnnnVk...",
+    "...akNnnnvvvk...",
+    "..aakNnnnvvvk...",
+    "..aa.kNnnnnnk...",
+    "..a...kkNNNk....",
+    ".....kjjjjjk....",
+    "....kjjjjjjjk...",
+    "....kjJjjjJjk...",
+    "....kjJjjjJjk...",
+    "....kgJjjjJgk...",
+    ".....kJjjjJk....",
+    ".....kpppppk....",
+    ".....kpp.ppk....",
+    ".....kpp.ppk....",
+    ".....kpp.ppk....",
+    ".....kgg.ggk....",
+    "....kggg.gggk...",
+    "....kkkk.kkkk...",
+]
+FEMALE_BIKER_COLORS = {"n": (240, 110, 170), "N": (180, 70, 120), "a": (110, 60, 35), "j": (30, 28, 34), "J": (15, 15, 18)}
+
+# Livreur en scooter : casque bleu, gros sac de livraison vert dans le dos
+DELIVERY_RIDER = [
+    "......kkkkk.....",
+    ".....kuuuuuk....",
+    "....kuuuuuuVk...",
+    "....kUuuuvvvk...",
+    "....kUuuuvvvk...",
+    "kkkkkkUuuuuuk...",
+    "kqqqqkkkUUUk....",
+    "kqQQqkjjjjjjk...",
+    "kqQQqkjjjjjjjk..",
+    "kqqqqkjJjjjJjk..",
+    "kqqqqkjJjjjJjk..",
+    "kkkkkkgJjjjJgk..",
+    ".....kJjjjjJk...",
+    ".....kpppppk....",
+    ".....kpp.ppk....",
+    ".....kpp.ppk....",
+    ".....kpp.ppk....",
+    "....kggg.gggk...",
+    "....kkkk.kkkk...",
+]
+DELIVERY_RIDER_COLORS = {"u": (50, 110, 200), "U": (30, 70, 140), "q": (60, 170, 90), "Q": (240, 240, 240),
+                         "j": (70, 80, 90), "J": (45, 50, 60)}
+
 # Civil : joggeur en pleine course, bandeau, débardeur turquoise, short noir, baskets blanches
 CIVILIAN = [
     "......kkkk......",
@@ -455,6 +581,83 @@ def make_dot(name, size, color, core_color=None):
     image.save(OUTPUT_DIR / name)
 
 
+def make_swoosh():
+    """Sac du livreur : large arc de mouvement blanc."""
+    image, draw = new_effect(20, 12)
+    draw.arc((0, 0, 19, 22), 200, 340, fill=(245, 245, 250, 230), width=3)
+    image.save(OUTPUT_DIR / "fx_swoosh.png")
+
+
+def make_parcel():
+    """Colis lancé : carton marron et ruban."""
+    image, draw = new_effect(8, 7)
+    draw.rectangle((0, 0, 7, 6), fill=(190, 140, 80, 255), outline=(110, 75, 40, 255))
+    draw.line((4, 0, 4, 6), fill=(230, 210, 150, 255))
+    image.save(OUTPUT_DIR / "fx_parcel.png")
+
+
+def make_chain():
+    """Chaîne de la motarde : anneau de maillons gris."""
+    image, draw = new_effect(28, 14)
+    for index in range(12):
+        angle = 2 * math.pi * index / 12
+        x, y = 14 + 11 * math.cos(angle), 7 + 5 * math.sin(angle)
+        draw.ellipse((x - 2, y - 1.5, x + 2, y + 1.5), outline=(190, 190, 200, 255))
+    image.save(OUTPUT_DIR / "fx_chain.png")
+
+
+def make_firecracker():
+    """Pétard lancé : bâton rouge et mèche allumée."""
+    image, draw = new_effect(4, 9)
+    draw.rectangle((0, 3, 3, 8), fill=(210, 40, 40, 255), outline=(120, 20, 20, 255))
+    draw.point((1, 2), fill=(230, 220, 200, 255))
+    draw.point((2, 1), fill=(255, 220, 60, 255))
+    draw.point((1, 0), fill=(255, 140, 30, 255))
+    image.save(OUTPUT_DIR / "fx_firecracker.png")
+
+
+def make_blast():
+    """Explosion du pétard : étoile rouge et jaune."""
+    image, draw = new_effect(18, 18)
+    draw.polygon(star_points(8.5, 8.5, 8.5, 3.5, 10), fill=(230, 60, 40, 255), outline=(140, 30, 20, 255))
+    draw.polygon(star_points(8.5, 8.5, 5, 2, 10), fill=(255, 220, 80, 255))
+    image.save(OUTPUT_DIR / "fx_blast.png")
+
+
+def make_mud():
+    """Boue du pilote de cross : boulette (projectile) et flaque éclaboussée."""
+    image, draw = new_effect(6, 6)
+    draw.ellipse((0, 0, 5, 5), fill=(110, 75, 45, 255), outline=(70, 45, 25, 255))
+    image.save(OUTPUT_DIR / "fx_mudball.png")
+    image, draw = new_effect(26, 12)
+    draw.ellipse((3, 3, 22, 11), fill=(105, 70, 40, 220))
+    for x, y in ((1, 2), (22, 1), (12, 0), (24, 8)):
+        draw.ellipse((x, y, x + 2, y + 2), fill=(105, 70, 40, 220))
+    draw.ellipse((8, 5, 14, 8), fill=(140, 100, 60, 220))
+    image.save(OUTPUT_DIR / "fx_mud.png")
+
+
+def make_glass():
+    """Bouteille du membre de gang : bouteille brune, puis éclats de verre."""
+    image, draw = new_effect(5, 11)
+    draw.rectangle((0, 4, 4, 10), fill=(120, 70, 30, 255), outline=(60, 35, 15, 255))
+    draw.rectangle((1, 0, 3, 3), fill=(120, 70, 30, 255), outline=(60, 35, 15, 255))
+    draw.point((1, 6), fill=(200, 150, 90, 255))
+    image.save(OUTPUT_DIR / "fx_glassbottle.png")
+    image, draw = new_effect(4, 4)
+    draw.polygon([(0, 3), (2, 0), (3, 2)], fill=(190, 230, 245, 255))
+    image.save(OUTPUT_DIR / "fx_glass.png")
+
+
+def make_can():
+    """Bidon d'essence du biker : jerrican rouge."""
+    image, draw = new_effect(9, 10)
+    draw.rectangle((0, 2, 8, 9), fill=(200, 30, 30, 255), outline=(110, 15, 15, 255))
+    draw.rectangle((5, 0, 7, 2), fill=(60, 60, 60, 255))
+    draw.line((1, 4, 7, 8), fill=(150, 20, 20, 255))
+    image.save(OUTPUT_DIR / "fx_can.png")
+
+
 def make_effects():
     """Génère tous les sprites d'effets."""
     make_impact()
@@ -468,6 +671,15 @@ def make_effects():
     make_dot("fx_ember.png", 2, (255, 130, 30, 255))
     make_dot("fx_dust.png", 6, (170, 155, 130, 160))
     make_dot("fx_smoke.png", 8, (90, 90, 95, 150))
+    make_swoosh()
+    make_parcel()
+    make_chain()
+    make_firecracker()
+    make_blast()
+    make_mud()
+    make_glass()
+    make_ring("fx_exhaust.png", (70, 70, 75, 230), (130, 130, 135, 230), 3)
+    make_can()
 
 
 def main():
@@ -482,6 +694,11 @@ def main():
     make_character("enemy_fast.png", FAST_ENEMY, FAST_COLORS)
     make_character("enemy_heavy.png", HEAVY_ENEMY, HEAVY_COLORS)
     make_character("civilian.png", CIVILIAN, CIVILIAN_COLORS)
+    make_character("player_gang.png", GANG, GANG_COLORS)
+    make_character("player_chopper.png", CHOPPER, CHOPPER_COLORS)
+    make_character("player_motocross.png", MOTOCROSS, MOTOCROSS_COLORS)
+    make_character("player_female.png", FEMALE_BIKER, FEMALE_BIKER_COLORS)
+    make_character("player_delivery.png", DELIVERY_RIDER, DELIVERY_RIDER_COLORS)
     make_boss()
     make_building("building_brick.png", (150, 72, 56), "brick", 11)
     make_building("building_concrete.png", (142, 142, 138), "concrete", 12)

@@ -7,6 +7,8 @@
 
 import core.grid;
 import core.attacks;
+import core.entities;
+import core.characters;
 import core.game;
 import ui.isoMath;
 import ui.effects;
@@ -89,7 +91,7 @@ TEST_CASE("Le cocktail vole jusqu'a la case visee puis brule pendant l'immobilis
     const auto& bottle = effects.GetParticles().front();
     REQUIRE(bottle.sprite == EffectSprite::Bottle);
     auto landed = bottle;
-    landed.time.age = Effects::molotovFlight;
+    landed.time.age = Effects::throwFlight;
     const auto end = PositionOf(landed);
     const auto expected = GridToScreen(target, origin);
     REQUIRE(std::abs(end.x - expected.x) < 0.01f);
@@ -98,13 +100,13 @@ TEST_CASE("Le cocktail vole jusqu'a la case visee puis brule pendant l'immobilis
     REQUIRE(CountSprite(effects, EffectSprite::Flame) == 2);
     for (const auto& particle : effects.GetParticles()) {
         if (particle.sprite == EffectSprite::Flame) {
-            REQUIRE(particle.time.delay == Effects::molotovFlight);
+            REQUIRE(particle.time.delay == Effects::throwFlight);
             REQUIRE(particle.time.duration == molotov.lockDuration);
         }
         if (particle.sprite == EffectSprite::Ember || particle.sprite == EffectSprite::Smoke) {
             // Braises et fumée seulement pendant que les flammes brûlent
-            REQUIRE(particle.time.delay >= Effects::molotovFlight);
-            REQUIRE(particle.time.delay + particle.time.duration <= Effects::molotovFlight + molotov.lockDuration + Seconds{0.61f});
+            REQUIRE(particle.time.delay >= Effects::throwFlight);
+            REQUIRE(particle.time.delay + particle.time.duration <= Effects::throwFlight + molotov.lockDuration + Seconds{0.61f});
         }
     }
 }
@@ -161,4 +163,45 @@ TEST_CASE("Les effets disparaissent une fois termines", "[effects]") {
     REQUIRE(effects.GetParticles().empty());
     REQUIRE(effects.GetDamageTexts().empty());
     REQUIRE_FALSE(effects.IsFlashing(GridPos{2, 2}));
+}
+
+TEST_CASE("Toutes les attaques ont un effet, et les objets lances retombent sur la case visee", "[effects]") {
+    // Les 18 attaques des personnages et les 3 des adversaires
+    auto attacks = std::vector<Attack>{knifeStab, batSwing, shockwave};
+    for (const auto kind : allCharacters) {
+        for (const auto& attack : MakePlayer(kind, GridPos{0, 0})->GetAttacks()) {
+            attacks.push_back(attack);
+        }
+    }
+    REQUIRE(attacks.size() == 21);
+
+    const auto from = GridPos{2, 2};
+    const auto target = GridPos{6, 2};
+    for (const auto& attack : attacks) {
+        auto effects = Effects{origin, 1};
+        effects.Add(MakeEvent(attack, from, target, {target}));
+        REQUIRE_FALSE(effects.GetParticles().empty());
+
+        // Un objet lancé part en premier et retombe exactement au centre de la case visée
+        const auto projectile = Effects::ProjectileOf(attack.id);
+        if (projectile) {
+            auto thrown = effects.GetParticles().front();
+            REQUIRE(thrown.sprite == *projectile);
+            REQUIRE(IsProjectile(thrown.sprite));
+            thrown.time.age = thrown.time.duration;
+            const auto end = PositionOf(thrown);
+            const auto expected = GridToScreen(target, origin);
+            REQUIRE(std::abs(end.x - expected.x) < 0.01f);
+            REQUIRE(std::abs(end.y - expected.y) < 0.01f);
+            // L'effet d'arrivée attend la fin du vol
+            REQUIRE(Effects::ImpactDelay(MakeEvent(attack, from, target, {target}), target) == thrown.time.duration);
+        }
+    }
+}
+
+TEST_CASE("Seules les attaques a distance lancent un objet", "[effects]") {
+    REQUIRE(Effects::ProjectileOf(AttackId::FuelCan) == EffectSprite::Can);
+    REQUIRE(Effects::ProjectileOf(AttackId::BottleThrow) == EffectSprite::GlassBottle);
+    REQUIRE_FALSE(Effects::ProjectileOf(AttackId::Wrench).has_value());
+    REQUIRE_FALSE(Effects::ProjectileOf(AttackId::HornBlast).has_value());
 }

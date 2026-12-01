@@ -25,7 +25,7 @@ namespace ui {
     Application::Application()
         : window{core::windowWidth, core::windowHeight, core::windowTitle, core::targetFps},
           seed{core::dungeonSeed},
-          game{core::dungeonSeed, core::mapWidth, core::mapHeight},
+          game{core::dungeonSeed, core::mapWidth, core::mapHeight, character},
           preloader{core::mapWidth, core::mapHeight},
           renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()},
           effects{renderer.GetOrigin(), core::dungeonSeed} {
@@ -124,7 +124,7 @@ namespace ui {
 
     void Application::StartGame(const std::uint32_t newSeed) {
         seed = newSeed;
-        game = core::Game{preloader.Take(seed), seed};
+        game = core::Game{preloader.Take(seed), seed, character};
         preloader.Prepare(seed + 1);
         effects.Clear();
         selectedAttack.reset();
@@ -176,7 +176,7 @@ namespace ui {
         const auto attackArea = target ? game.AttackArea(*selectedAttack, *target) : noTiles;
         const auto dangerTiles = game.ImminentStrikeTiles(dangerWarning);
 
-        renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), game.GetEnemies(), game.GetCivilians(),
+        renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), character, game.GetEnemies(), game.GetCivilians(),
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
                                      hoveredTile, effects});
         if (inStartMenu) {

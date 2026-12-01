@@ -8,6 +8,7 @@ export module ui.renderer;
 import core.grid;
 import core.dungeonGenerator;
 import core.entities;
+import core.characters;
 import ui.isoMath;
 import ui.effects;
 
@@ -17,6 +18,7 @@ export namespace ui {
     struct SceneView {
         const core::Dungeon& dungeon;
         const core::Player& player;
+        core::CharacterKind character;                      // Personnage du joueur (choisit son sprite)
         const std::vector<std::unique_ptr<core::Enemy>>& enemies;
         const std::vector<core::Civilian>& civilians;
         const std::optional<core::Boss>& boss;              // Vide si le boss est mort

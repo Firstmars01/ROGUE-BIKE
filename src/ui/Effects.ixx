@@ -25,11 +25,37 @@ export namespace ui {
         Spark,    // Étincelle
         Ember,    // Braise
         Dust,     // Poussière
-        Smoke     // Fumée
+        Smoke,    // Fumée
+        Swoosh,   // Arc de mouvement (sac du livreur)
+        Parcel,   // Colis lancé
+        Chain,    // Anneau de chaîne (motarde)
+        Firecracker,   // Pétard lancé
+        Blast,    // Explosion du pétard
+        MudBall,  // Boulette de boue lancée
+        Mud,      // Flaque de boue
+        GlassBottle,   // Bouteille lancée (membre de gang)
+        Glass,    // Éclat de verre
+        Exhaust,  // Onde de fumée d'échappement (biker)
+        Can       // Bidon d'essence lancé
     };
 
     // Nombre de sprites d'effets
-    inline constexpr std::size_t effectSpriteCount{11};
+    inline constexpr std::size_t effectSpriteCount{22};
+
+    // Indique si sprite est un objet lancé (reste opaque pendant son vol)
+    constexpr bool IsProjectile(const EffectSprite sprite) noexcept {
+        switch (sprite) {
+            case EffectSprite::Bottle:
+            case EffectSprite::Parcel:
+            case EffectSprite::Firecracker:
+            case EffectSprite::MudBall:
+            case EffectSprite::GlassBottle:
+            case EffectSprite::Can:
+                return true;
+            default:
+                return false;
+        }
+    }
 
     // Durée de vie d'un effet : il apparaît après delay et dure duration
     struct Lifetime {
@@ -99,26 +125,30 @@ export namespace ui {
             case EffectSprite::Impact:
             case EffectSprite::Ring:
             case EffectSprite::Shock:
+            case EffectSprite::Blast:
+            case EffectSprite::Exhaust:
                 return 0.5f + Progress(particle.time);
             case EffectSprite::Smash:
+            case EffectSprite::Mud:
+            case EffectSprite::Chain:
+            case EffectSprite::Swoosh:
                 return 0.8f + 0.4f * Progress(particle.time);
             default:
                 return 1.0f;
         }
     }
 
-    // Renvoie l'opacité de la particule (1 = opaque) : le cocktail reste opaque, les flammes ne s'éteignent
-    // que sur leur dernier quart, les autres effets s'effacent progressivement
+    // Renvoie l'opacité de la particule (1 = opaque) : les objets lancés restent opaques, les flammes et la boue
+    // ne s'effacent que sur leur dernier quart, les autres effets s'effacent progressivement
     constexpr float OpacityOf(const Particle& particle) noexcept {
         const auto progress = Progress(particle.time);
-        switch (particle.sprite) {
-            case EffectSprite::Bottle:
-                return 1.0f;
-            case EffectSprite::Flame:
-                return progress < 0.75f ? 1.0f : (1.0f - progress) * 4.0f;
-            default:
-                return 1.0f - progress;
+        if (IsProjectile(particle.sprite)) {
+            return 1.0f;
         }
+        if (particle.sprite == EffectSprite::Flame || particle.sprite == EffectSprite::Mud) {
+            return progress < 0.75f ? 1.0f : (1.0f - progress) * 4.0f;
+        }
+        return 1.0f - progress;
     }
 
     // Indique si la particule est dessinée retournée (les flammes vacillent toutes les 0,12 s)
@@ -138,7 +168,8 @@ export namespace ui {
         static constexpr core::Seconds flashDuration{0.3f};        // Durée du clignotement d'une entité touchée
         static constexpr core::Seconds flashPeriod{0.06f};         // Durée d'une phase allumée ou éteinte
         static constexpr core::Seconds damageTextDuration{0.8f};   // Durée d'affichage d'un chiffre de dégâts
-        static constexpr core::Seconds molotovFlight{0.4f};        // Durée du vol du cocktail
+        static constexpr core::Seconds throwFlight{0.4f};          // Vol d'un objet lancé loin (cocktail, bidon, colis, bouteille)
+        static constexpr core::Seconds quickThrowFlight{0.3f};     // Vol d'un objet lancé près (pétard, boue)
 
         // origin : centre de la case (0, 0) à l'écran (voir CenteredOrigin) ; seed : graine du hasard des particules
         Effects(const ScreenPos origin, const std::uint32_t seed);
@@ -161,16 +192,26 @@ export namespace ui {
         // Renvoie les chiffres de dégâts en cours
         const std::vector<DamageText>& GetDamageTexts() const noexcept;
 
-        // Renvoie le délai entre la frappe event et son arrivée sur tile : vol du cocktail,
-        // propagation des ondes (klaxon, batte, onde de choc) depuis l'attaquant, 0 sinon
+        // Renvoie le délai entre la frappe event et son arrivée sur tile : vol de l'objet lancé,
+        // propagation des ondes (klaxon, batte, onde de choc, dérapage...) depuis l'attaquant, 0 sinon
         static core::Seconds ImpactDelay(const core::StrikeEvent& event, const core::GridPos tile) noexcept;
 
+        // Renvoie l'objet lancé par l'attaque id (cocktail, bidon, colis...), ou std::nullopt pour une attaque sans projectile
+        static std::optional<EffectSprite> ProjectileOf(const core::AttackId id) noexcept;
+
     private:
-        // Ajoute l'effet propre à l'attaque de event sur chacune de ses cases
+        // Ajoute l'objet lancé par event (s'il y en a un), puis l'effet propre à l'attaque sur chacune de ses cases
         void AddAttackEffects(const core::StrikeEvent& event);
 
-        // Ajoute les effets du cocktail : bouteille lancée, puis flammes, braises et fumée sur chaque case
-        void AddMolotov(const core::StrikeEvent& event);
+        // Ajoute l'effet de l'attaque de event sur la case tile, à partir de delay
+        void AddTileEffect(const core::StrikeEvent& event, const core::GridPos tile, const core::Seconds delay);
+
+        // Ajoute sprite lancé depuis la main de l'attaquant en from : trajectoire en cloche
+        // qui retombe exactement au centre de la case to au bout de flight
+        void AddThrow(const EffectSprite sprite, const core::GridPos from, const core::GridPos to, const core::Seconds flight);
+
+        // Ajoute des flammes en center à partir de delay, pendant burn, avec des braises et de la fumée au hasard
+        void AddFlames(const ScreenPos center, const core::Seconds delay, const core::Seconds burn);
 
         // Ajoute un sprite immobile en center
         void AddStill(const EffectSprite sprite, const ScreenPos center, const core::Seconds delay,
