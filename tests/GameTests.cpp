@@ -8,6 +8,7 @@
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.characters;
 import core.dungeonGenerator;
 import core.game;
 
@@ -484,4 +485,22 @@ TEST_CASE("Les adversaires ne sautent jamais sur un civil", "[civilians]") {
             REQUIRE_FALSE(civilian.GetPosition() == game.GetPlayer().GetPosition());
         }
     }
+}
+
+// ----- Personnages -----
+
+TEST_CASE("La partie utilise le personnage choisi : zone et attaques", "[characters]") {
+    auto game = Game{MakeArena(GridPos{9, 2}, {EnemySpawn{GridPos{13, 2}, EnemyKind::Fast}}), 1, CharacterKind::GangMember};
+    REQUIRE(game.GetPlayer().GetName() == "Membre de gang");
+    REQUIRE(game.PlayerReachableTiles() == game.GetPlayer().MoveTiles(game.GetDungeon().grid, {GridPos{13, 2}}));
+
+    REQUIRE(game.TryAttack(1, GridPos{13, 2}));   // bouteille : portée 4, 45 dégâts
+    REQUIRE(game.GetEnemies()[0]->GetHealth() == 30);
+    REQUIRE(game.TakeStrikeEvents()[0].attack.id == AttackId::BottleThrow);
+}
+
+TEST_CASE("Le biker a chopper ne se deplace qu'en ligne droite", "[characters]") {
+    auto game = Game{MakeArena(GridPos{1, 1}, {}), 1, CharacterKind::ChopperBiker};
+    REQUIRE_FALSE(game.TryMove(GridPos{2, 2}));   // diagonale : refusée
+    REQUIRE(game.TryMove(GridPos{3, 1}));         // 2 cases en ligne droite
 }

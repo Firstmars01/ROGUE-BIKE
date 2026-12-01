@@ -27,7 +27,22 @@ export namespace core {
         Molotov,
         KnifeStab,
         BatSwing,
-        Shockwave
+        Shockwave,
+        PackageSwing,
+        Skid,
+        ParcelThrow,
+        BootKick,
+        ChainWhip,
+        Firecracker,
+        HandlebarHit,
+        MudSpray,
+        Landing,
+        BrassKnuckles,
+        BottleThrow,
+        SpikedBat,
+        Wrench,
+        EngineRoar,
+        FuelCan
     };
 
     // Caractéristiques d'une attaque (données seulement)
@@ -46,6 +61,29 @@ export namespace core {
     inline constexpr Attack helmetStrike{AttackId::HelmetStrike, "Coup de casque", 25, 1, AreaShape::Single, 0, Seconds{0.5f}, Seconds{1.0f}};
     inline constexpr Attack hornBlast{AttackId::HornBlast, "Klaxon", 20, 0, AreaShape::Square, 2, Seconds{3.0f}, Seconds{1.5f}};
     inline constexpr Attack molotov{AttackId::Molotov, "Cocktail", 40, 5, AreaShape::Cross, 1, Seconds{5.0f}, Seconds{2.0f}};
+
+    // Attaques des autres personnages jouables : plus un personnage est rapide, moins il frappe fort,
+    // et plus ses cooldowns et son immobilisation sont courts
+    // Livreur en scooter (vitesse 7)
+    inline constexpr Attack packageSwing{AttackId::PackageSwing, "Sac", 12, 1, AreaShape::Single, 0, Seconds{0.3f}, Seconds{0.3f}};
+    inline constexpr Attack skid{AttackId::Skid, "Derapage", 10, 0, AreaShape::Square, 1, Seconds{1.5f}, Seconds{0.5f}};
+    inline constexpr Attack parcelThrow{AttackId::ParcelThrow, "Colis lance", 18, 5, AreaShape::Single, 0, Seconds{2.0f}, Seconds{0.5f}};
+    // Motarde (vitesse 6)
+    inline constexpr Attack bootKick{AttackId::BootKick, "Botte", 15, 1, AreaShape::Single, 0, Seconds{0.4f}, Seconds{0.4f}};
+    inline constexpr Attack chainWhip{AttackId::ChainWhip, "Chaine", 12, 0, AreaShape::Square, 1, Seconds{1.5f}, Seconds{0.6f}};
+    inline constexpr Attack firecracker{AttackId::Firecracker, "Petard", 20, 4, AreaShape::Cross, 1, Seconds{3.0f}, Seconds{0.8f}};
+    // Pilote de cross (vitesse 5)
+    inline constexpr Attack handlebarHit{AttackId::HandlebarHit, "Guidon", 20, 1, AreaShape::Single, 0, Seconds{0.5f}, Seconds{0.6f}};
+    inline constexpr Attack mudSpray{AttackId::MudSpray, "Gerbe de boue", 16, 3, AreaShape::Cross, 1, Seconds{2.5f}, Seconds{1.0f}};
+    inline constexpr Attack landing{AttackId::Landing, "Atterrissage", 25, 0, AreaShape::Square, 1, Seconds{4.0f}, Seconds{1.0f}};
+    // Membre de gang (vitesse 3)
+    inline constexpr Attack brassKnuckles{AttackId::BrassKnuckles, "Poing americain", 35, 1, AreaShape::Single, 0, Seconds{0.7f}, Seconds{1.2f}};
+    inline constexpr Attack bottleThrow{AttackId::BottleThrow, "Bouteille", 45, 4, AreaShape::Single, 0, Seconds{3.0f}, Seconds{1.5f}};
+    inline constexpr Attack spikedBat{AttackId::SpikedBat, "Batte cloutee", 40, 0, AreaShape::Square, 1, Seconds{4.0f}, Seconds{1.5f}};
+    // Biker à chopper (vitesse 2)
+    inline constexpr Attack wrench{AttackId::Wrench, "Cle a molette", 45, 1, AreaShape::Single, 0, Seconds{1.0f}, Seconds{1.5f}};
+    inline constexpr Attack engineRoar{AttackId::EngineRoar, "Moteur rugissant", 35, 0, AreaShape::Square, 2, Seconds{4.0f}, Seconds{2.0f}};
+    inline constexpr Attack fuelCan{AttackId::FuelCan, "Bidon d'essence", 70, 4, AreaShape::Cross, 2, Seconds{7.0f}, Seconds{2.5f}};
 
     // Attaques des ennemis (toujours centrées sur eux) et du boss
     inline constexpr Attack knifeStab{AttackId::KnifeStab, "Couteau", 8, 0, AreaShape::Square, 1, Seconds{2.0f}, Seconds{0.0f}};

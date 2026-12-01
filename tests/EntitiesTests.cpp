@@ -7,6 +7,7 @@
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.characters;
 import core.pathfinding;
 
 using namespace core;

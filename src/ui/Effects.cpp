@@ -82,6 +82,7 @@ namespace ui {
         const auto distance = static_cast<float>(core::ChebyshevDistance(event.origin, tile));
         switch (event.attack.id) {
             case core::AttackId::Molotov:
+            case core::AttackId::FuelCan:
                 return molotovFlight;
             case core::AttackId::HornBlast:
                 return hornStep * distance;
@@ -95,7 +96,7 @@ namespace ui {
     }
 
     void Effects::AddAttackEffects(const core::StrikeEvent& event) {
-        if (event.attack.id == core::AttackId::Molotov) {
+        if (event.attack.id == core::AttackId::Molotov || event.attack.id == core::AttackId::FuelCan) {
             AddMolotov(event);
             return;
         }
@@ -103,17 +104,32 @@ namespace ui {
             const auto center = TileCenter(tile);
             const auto delay = ImpactDelay(event, tile);
             switch (event.attack.id) {
+                // Effets provisoires des nouveaux personnages (remplacés à l'étape des effets)
                 case core::AttackId::HelmetStrike:
+                case core::AttackId::PackageSwing:
+                case core::AttackId::ParcelThrow:
+                case core::AttackId::BootKick:
+                case core::AttackId::Firecracker:
+                case core::AttackId::HandlebarHit:
+                case core::AttackId::MudSpray:
+                case core::AttackId::BrassKnuckles:
+                case core::AttackId::BottleThrow:
+                case core::AttackId::Wrench:
                     AddStill(EffectSprite::Impact, center, delay, impactDuration);
                     AddBurst(EffectSprite::Spark, center, 6, 70.0f, 150.0f, delay, sparkDuration);
                     break;
                 case core::AttackId::HornBlast:
+                case core::AttackId::Skid:
+                case core::AttackId::ChainWhip:
+                case core::AttackId::EngineRoar:
                     AddStill(EffectSprite::Ring, center, delay, ringDuration);
                     break;
                 case core::AttackId::KnifeStab:
                     AddStill(EffectSprite::Slash, center, delay, slashDuration);
                     break;
                 case core::AttackId::BatSwing:
+                case core::AttackId::Landing:
+                case core::AttackId::SpikedBat:
                     AddStill(EffectSprite::Smash, center, delay, smashDuration);
                     AddBurst(EffectSprite::Dust, center, 2, 25.0f, 0.0f, delay, dustDuration);
                     break;
@@ -122,6 +138,7 @@ namespace ui {
                     AddBurst(EffectSprite::Dust, center, 1, 30.0f, 0.0f, delay, dustDuration);
                     break;
                 case core::AttackId::Molotov:
+                case core::AttackId::FuelCan:
                     break;
             }
         }

@@ -5,7 +5,6 @@ import std;
 module core.entities;
 
 import core.exceptions;
-import core.pathfinding;
 
 namespace core {
 
@@ -96,34 +95,6 @@ namespace core {
             moveCooldown.Restart(moveDelay);
         }
         return true;
-    }
-
-    // ----- Biker -----
-
-    Biker::Biker(const GridPos start) : Player{start} {}
-
-    std::string Biker::GetName() const {
-        return "Motard";
-    }
-
-    int Biker::GetSpeed() const noexcept {
-        return speed;
-    }
-
-    const std::array<Attack, Player::attackCount>& Biker::GetAttacks() const noexcept {
-        return attacks;
-    }
-
-    std::vector<GridPos> Biker::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
-        return ReachableTiles(grid, GetPosition(), speed, obstacles);
-    }
-
-    std::unique_ptr<Player> MakePlayer(const CharacterKind kind, const GridPos start) {
-        switch (kind) {
-            case CharacterKind::Biker:
-                break;
-        }
-        return std::make_unique<Biker>(start);
     }
 
     // ----- Hostile -----

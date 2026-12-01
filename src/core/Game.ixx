@@ -9,6 +9,7 @@ export module core.game;
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.characters;
 import core.dungeonGenerator;
 import core.wanderWorker;
 

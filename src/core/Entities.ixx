@@ -1,5 +1,5 @@
 // Module core.entities (interface) : entités du jeu.
-// Entity (abstraite) -> Player (abstraite) -> Biker ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur) -> Enemy, Boss.
+// Entity (abstraite) -> Player (abstraite, personnages dans core.characters) ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur) -> Enemy, Boss.
 // Implémentation : Entities.cpp
 module;
 import std;
@@ -106,36 +106,6 @@ export namespace core {
         Cooldown lock{};
         Cooldown moveCooldown{};
     };
-
-    // Motard (personnage par défaut) : vitesse moyenne, se déplace en marchant
-    class Biker final : public Player {
-    public:
-        static constexpr int speed{4};
-        static constexpr std::array<Attack, attackCount> attacks{helmetStrike, hornBlast, molotov};
-
-        // Crée le motard sur la case start
-        explicit Biker(const GridPos start);
-
-        // Renvoie "Motard"
-        std::string GetName() const override;
-
-        // Renvoie speed
-        int GetSpeed() const noexcept override;
-
-        // Renvoie attacks (casque, klaxon, cocktail)
-        const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
-
-        // Marche : cases atteignables en au plus speed pas, murs et obstacles contournés
-        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
-    };
-
-    // Personnages jouables (choix du menu de démarrage)
-    enum class CharacterKind {
-        Biker
-    };
-
-    // Crée le personnage kind sur la case start
-    std::unique_ptr<Player> MakePlayer(const CharacterKind kind, const GridPos start);
 
     // Civil (joggeur) : n'attaque jamais, avance d'une case toutes les moveDelay, peut être blessé
     // par le joueur comme par les adversaires
