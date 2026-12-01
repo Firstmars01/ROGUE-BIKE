@@ -25,7 +25,7 @@ namespace ui {
 
         // Renvoie le rectangle du bouton index, centré en bas du canevas
         Rectangle ButtonRect(const std::size_t index) {
-            const auto count = static_cast<float>(core::Player::attacks.size());
+            const auto count = static_cast<float>(core::Player::attackCount);
             const auto totalWidth = count * buttonWidth + (count - 1.0f) * buttonGap;
             const auto left = (static_cast<float>(core::windowWidth) - totalWidth) / 2.0f;
             return Rectangle{
@@ -38,8 +38,8 @@ namespace ui {
     }
 
     void DrawAttackBar(const core::Player& player, const std::optional<std::size_t> selected) {
-        for (auto index = std::size_t{0}; index < core::Player::attacks.size(); ++index) {
-            const auto& attack = core::Player::attacks[index];
+        for (auto index = std::size_t{0}; index < core::Player::attackCount; ++index) {
+            const auto& attack = player.GetAttacks()[index];
             const auto rect = ButtonRect(index);
             DrawRectangleRec(rect, buttonColor);
 
@@ -64,7 +64,7 @@ namespace ui {
     }
 
     std::optional<std::size_t> AttackButtonAt(const ScreenPos screen) {
-        for (auto index = std::size_t{0}; index < core::Player::attacks.size(); ++index) {
+        for (auto index = std::size_t{0}; index < core::Player::attackCount; ++index) {
             if (CheckCollisionPointRec(Vector2{screen.x, screen.y}, ButtonRect(index))) {
                 return index;
             }

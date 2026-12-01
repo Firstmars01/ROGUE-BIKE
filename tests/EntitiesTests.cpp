@@ -7,6 +7,7 @@
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.pathfinding;
 
 using namespace core;
 
@@ -27,7 +28,7 @@ static Grid MakeTestArea() {
 // ----- Points de vie -----
 
 TEST_CASE("Points de vie de depart : joueur 100, ennemi 75, boss 1000", "[entities]") {
-    REQUIRE(Player{GridPos{0, 0}}.GetHealth() == 100);
+    REQUIRE(Biker{GridPos{0, 0}}.GetHealth() == 100);
     REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast}.GetHealth() == 75);
     REQUIRE(Boss{GridPos{0, 0}}.GetHealth() == 1000);
 }
@@ -49,7 +50,7 @@ TEST_CASE("TakeDamage retire des PV sans descendre sous zero, degats negatifs ig
 
 TEST_CASE("TryMoveTo teleporte le joueur dans sa zone de portee", "[player]") {
     const auto grid = MakeTestArea();
-    auto player = Player{GridPos{0, 0}};
+    auto player = Biker{GridPos{0, 0}};
 
     REQUIRE(player.TryMoveTo(grid, GridPos{4, 0}, {}, false));   // 4 pas exactement
     REQUIRE(player.GetPosition() == GridPos{4, 0});
@@ -57,7 +58,7 @@ TEST_CASE("TryMoveTo teleporte le joueur dans sa zone de portee", "[player]") {
 
 TEST_CASE("TryMoveTo refuse une case trop loin, un mur, un obstacle ou la case actuelle", "[player]") {
     const auto grid = MakeTestArea();
-    auto player = Player{GridPos{0, 0}};
+    auto player = Biker{GridPos{0, 0}};
     const auto obstacles = std::vector<GridPos>{GridPos{2, 0}};
 
     REQUIRE_FALSE(player.TryMoveTo(grid, GridPos{5, 0}, {}, false));          // 5 pas : trop loin
@@ -69,7 +70,7 @@ TEST_CASE("TryMoveTo refuse une case trop loin, un mur, un obstacle ou la case a
 
 TEST_CASE("En combat, deux deplacements sont espaces d'au moins moveDelay", "[player]") {
     const auto grid = MakeTestArea();
-    auto player = Player{GridPos{0, 0}};
+    auto player = Biker{GridPos{0, 0}};
 
     REQUIRE(player.TryMoveTo(grid, GridPos{1, 0}, {}, true));
     REQUIRE_FALSE(player.TryMoveTo(grid, GridPos{2, 0}, {}, true));   // délai non écoulé
@@ -79,7 +80,7 @@ TEST_CASE("En combat, deux deplacements sont espaces d'au moins moveDelay", "[pl
 
 TEST_CASE("Hors combat, les deplacements s'enchainent sans delai", "[player]") {
     const auto grid = MakeTestArea();
-    auto player = Player{GridPos{0, 0}};
+    auto player = Biker{GridPos{0, 0}};
 
     REQUIRE(player.TryMoveTo(grid, GridPos{1, 0}, {}, false));
     REQUIRE(player.TryMoveTo(grid, GridPos{2, 0}, {}, false));
@@ -88,11 +89,11 @@ TEST_CASE("Hors combat, les deplacements s'enchainent sans delai", "[player]") {
 // ----- Attaques du joueur -----
 
 TEST_CASE("Le joueur dispose de ses 3 attaques, toutes pretes au depart", "[player]") {
-    const auto player = Player{GridPos{0, 0}};
-    REQUIRE(Player::attacks[0].name == helmetStrike.name);
-    REQUIRE(Player::attacks[1].name == hornBlast.name);
-    REQUIRE(Player::attacks[2].name == molotov.name);
-    for (auto index = std::size_t{0}; index < Player::attacks.size(); ++index) {
+    const auto player = Biker{GridPos{0, 0}};
+    REQUIRE(Biker::attacks[0].name == helmetStrike.name);
+    REQUIRE(Biker::attacks[1].name == hornBlast.name);
+    REQUIRE(Biker::attacks[2].name == molotov.name);
+    for (auto index = std::size_t{0}; index < Biker::attacks.size(); ++index) {
         REQUIRE(player.CanUseAttack(index));
     }
     REQUIRE_FALSE(player.CanUseAttack(3));   // index invalide
@@ -100,7 +101,7 @@ TEST_CASE("Le joueur dispose de ses 3 attaques, toutes pretes au depart", "[play
 
 TEST_CASE("Une attaque relance son cooldown et immobilise le joueur", "[player]") {
     const auto grid = MakeTestArea();
-    auto player = Player{GridPos{0, 0}};
+    auto player = Biker{GridPos{0, 0}};
 
     REQUIRE(player.TryUseAttack(2));   // cocktail : cooldown 5 s, immobilisation 2 s
     REQUIRE_FALSE(player.CanUseAttack(2));
@@ -118,8 +119,22 @@ TEST_CASE("Une attaque relance son cooldown et immobilise le joueur", "[player]"
     REQUIRE(player.TryUseAttack(2));
 }
 
+TEST_CASE("MakePlayer cree le motard, utilisable a travers Player", "[player]") {
+    const auto grid = MakeTestArea();
+    const auto player = MakePlayer(CharacterKind::Biker, GridPos{1, 1});
+    const Player& base = *player;   // appels virtuels à travers la classe de base
+
+    REQUIRE(base.GetName() == "Motard");
+    REQUIRE(base.GetSpeed() == 4);
+    REQUIRE(base.GetHealth() == Player::startHealth);
+    REQUIRE(base.GetAttacks()[0].id == AttackId::HelmetStrike);
+    REQUIRE(base.GetAttacks()[2].id == AttackId::Molotov);
+    // Zone du motard : la marche (même résultat que ReachableTiles)
+    REQUIRE(base.MoveTiles(grid, {GridPos{2, 1}}) == ReachableTiles(grid, GridPos{1, 1}, 4, {GridPos{2, 1}}));
+}
+
 TEST_CASE("Une attaque d'index invalide est refusee", "[player]") {
-    auto player = Player{GridPos{0, 0}};
+    auto player = Biker{GridPos{0, 0}};
     REQUIRE_FALSE(player.TryUseAttack(7));
     REQUIRE_FALSE(player.IsLocked());
     REQUIRE(player.AttackCooldownRemaining(7).count() == Catch::Approx(0.0f));
@@ -172,7 +187,7 @@ TEST_CASE("Le boss occupe un carre de 2x2 cases et frappe avec l'onde de choc", 
 
 TEST_CASE("Joueur, civil, ennemis et boss se manipulent ensemble via Entity", "[entities]") {
     auto entities = std::vector<std::unique_ptr<Entity>>{};
-    entities.push_back(std::make_unique<Player>(GridPos{0, 0}));
+    entities.push_back(std::make_unique<Biker>(GridPos{0, 0}));
     entities.push_back(std::make_unique<Enemy>(GridPos{1, 0}, EnemyKind::Heavy));
     entities.push_back(std::make_unique<Boss>(GridPos{2, 0}));
     entities.push_back(std::make_unique<Civilian>(GridPos{3, 0}, Seconds{0.0f}));
@@ -187,7 +202,7 @@ TEST_CASE("Joueur, civil, ennemis et boss se manipulent ensemble via Entity", "[
 // ----- Civil -----
 
 TEST_CASE("Heal rend des PV sans depasser le maximum ni ranimer", "[entities]") {
-    auto player = Player{GridPos{0, 0}};
+    auto player = Biker{GridPos{0, 0}};
     player.TakeDamage(30);
     player.Heal(10);
     REQUIRE(player.GetHealth() == 80);

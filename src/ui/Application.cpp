@@ -159,7 +159,7 @@ namespace ui {
         if (!selectedAttack) {
             return std::nullopt;
         }
-        if (core::Player::attacks[*selectedAttack].range == 0) {
+        if (game.GetPlayer().GetAttacks()[*selectedAttack].range == 0) {
             return game.GetPlayer().GetPosition();
         }
         return hoveredTile;

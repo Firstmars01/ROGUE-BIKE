@@ -61,12 +61,13 @@ export namespace core {
         // PV rendus au joueur pour chaque civil qu'il tue
         static constexpr int civilianKillHeal{10};
 
-        // Génère un étage width x height avec seed et place toutes les entités
-        Game(const std::uint32_t seed, const int width, const int height);
+        // Génère un étage width x height avec seed et place toutes les entités ; character : personnage du joueur
+        Game(const std::uint32_t seed, const int width, const int height,
+             const CharacterKind character = CharacterKind::Biker);
 
-        // Place les entités sur un étage déjà construit (utile pour les tests).
-        // seed : graine du hasard des sauts des adversaires
-        Game(Dungeon dungeon, const std::uint32_t seed);
+        // Place les entités sur un étage déjà construit (étage préparé à l'avance, tests).
+        // seed : graine du hasard des sauts des adversaires ; character : personnage du joueur
+        Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character = CharacterKind::Biker);
 
         // Fait avancer la partie de elapsed : temps de survie, minuteries du joueur, activation des adversaires
         // de la salle du joueur, frappes des adversaires prêts, pas des civils, retrait des morts, fin de partie
@@ -85,7 +86,7 @@ export namespace core {
         // Renvoie l'étage
         const Dungeon& GetDungeon() const noexcept;
 
-        // Renvoie le joueur
+        // Renvoie le personnage du joueur
         const Player& GetPlayer() const noexcept;
 
         // Renvoie les ennemis encore en vie
@@ -106,7 +107,7 @@ export namespace core {
         // Indique si le joueur est dans une salle où il reste des adversaires
         bool IsInCombat() const;
 
-        // Renvoie les cases où le joueur peut se déplacer
+        // Renvoie les cases où le joueur peut se déplacer (zone propre à son personnage)
         std::vector<GridPos> PlayerReachableTiles() const;
 
         // Renvoie les cases que hostile frappe (zone autour de chacune de ses cases, murs respectés)
@@ -171,7 +172,7 @@ export namespace core {
         void RemoveDead();
 
         Dungeon dungeon;
-        Player player;
+        std::unique_ptr<Player> player;                   // Personnage choisi (classe dérivée de Player)
         std::vector<std::unique_ptr<Enemy>> enemies;   // Seul propriétaire des ennemis
         std::optional<Boss> boss;
         std::vector<Civilian> civilians;

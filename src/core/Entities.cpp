@@ -52,14 +52,6 @@ namespace core {
 
     Player::Player(const GridPos start) : Entity{start, startHealth} {}
 
-    std::string Player::GetName() const {
-        return "Motard";
-    }
-
-    int Player::GetSpeed() const noexcept {
-        return speed;
-    }
-
     void Player::Update(const Seconds elapsed) noexcept {
         for (auto& cooldown : attackCooldowns) {
             cooldown.Update(elapsed);
@@ -73,20 +65,21 @@ namespace core {
     }
 
     bool Player::CanUseAttack(const std::size_t index) const noexcept {
-        return index < attacks.size() && attackCooldowns[index].IsReady();
+        return index < attackCount && attackCooldowns[index].IsReady();
     }
 
     bool Player::TryUseAttack(const std::size_t index) noexcept {
         if (!CanUseAttack(index)) {
             return false;
         }
-        attackCooldowns[index].Restart(attacks[index].cooldown);
-        lock.Restart(attacks[index].lockDuration);
+        const auto& attack = GetAttacks()[index];
+        attackCooldowns[index].Restart(attack.cooldown);
+        lock.Restart(attack.lockDuration);
         return true;
     }
 
     Seconds Player::AttackCooldownRemaining(const std::size_t index) const noexcept {
-        return index < attackCooldowns.size() ? attackCooldowns[index].Remaining() : Seconds{0.0f};
+        return index < attackCount ? attackCooldowns[index].Remaining() : Seconds{0.0f};
     }
 
     bool Player::TryMoveTo(const Grid& grid, const GridPos target, const std::vector<GridPos>& obstacles,
@@ -94,8 +87,8 @@ namespace core {
         if (IsLocked() || (inCombat && !moveCooldown.IsReady())) {
             return false;
         }
-        const auto reachable = ReachableTiles(grid, GetPosition(), speed, obstacles);
-        if (std::ranges::find(reachable, target) == reachable.end()) {
+        const auto tiles = MoveTiles(grid, obstacles);
+        if (std::ranges::find(tiles, target) == tiles.end()) {
             return false;
         }
         SetPosition(target);
@@ -103,6 +96,34 @@ namespace core {
             moveCooldown.Restart(moveDelay);
         }
         return true;
+    }
+
+    // ----- Biker -----
+
+    Biker::Biker(const GridPos start) : Player{start} {}
+
+    std::string Biker::GetName() const {
+        return "Motard";
+    }
+
+    int Biker::GetSpeed() const noexcept {
+        return speed;
+    }
+
+    const std::array<Attack, Player::attackCount>& Biker::GetAttacks() const noexcept {
+        return attacks;
+    }
+
+    std::vector<GridPos> Biker::MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const {
+        return ReachableTiles(grid, GetPosition(), speed, obstacles);
+    }
+
+    std::unique_ptr<Player> MakePlayer(const CharacterKind kind, const GridPos start) {
+        switch (kind) {
+            case CharacterKind::Biker:
+                break;
+        }
+        return std::make_unique<Biker>(start);
     }
 
     // ----- Hostile -----

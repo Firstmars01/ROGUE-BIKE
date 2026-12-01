@@ -1,5 +1,5 @@
 // Module core.entities (interface) : entités du jeu.
-// Entity (abstraite) -> Player ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur) -> Enemy, Boss.
+// Entity (abstraite) -> Player (abstraite) -> Biker ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur) -> Enemy, Boss.
 // Implémentation : Entities.cpp
 module;
 import std;
@@ -56,23 +56,24 @@ export namespace core {
         int maxHealth{};
     };
 
-    // Joueur : le motard, avec 3 attaques à cooldown, une immobilisation après chaque attaque
-    // et un délai entre deux déplacements dans les salles occupées
-    class Player final : public Entity {
+    // Personnage jouable (classe abstraite) : 3 attaques à cooldown, une immobilisation après chaque attaque
+    // et un délai entre deux déplacements dans les salles occupées. Chaque personnage (classe dérivée)
+    // définit sa vitesse, ses attaques et la forme de sa zone de déplacement.
+    class Player : public Entity {
     public:
         static constexpr int startHealth{100};
-        static constexpr int startSpeed{4};                       // Portée de déplacement (cases)
+        static constexpr std::size_t attackCount{3};             // Nombre d'attaques de chaque personnage
         static constexpr Seconds moveDelay{0.6f};                 // Délai entre deux déplacements en combat
-        static constexpr std::array<Attack, 3> attacks{helmetStrike, hornBlast, molotov};
 
-        // Crée le joueur sur la case start
-        explicit Player(const GridPos start);
+        // Renvoie la vitesse (portée d'un déplacement, en cases)
+        virtual int GetSpeed() const noexcept = 0;
 
-        // Renvoie "Motard"
-        std::string GetName() const override;
+        // Renvoie les attaques du personnage
+        virtual const std::array<Attack, attackCount>& GetAttacks() const noexcept = 0;
 
-        // Renvoie la vitesse de la moto (nombre de cases parcourables en un déplacement)
-        int GetSpeed() const noexcept;
+        // Renvoie les cases où le personnage peut aller en un déplacement depuis sa position
+        // (forme propre à chaque personnage), sans s'arrêter sur une case de obstacles
+        virtual std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const = 0;
 
         // Fait avancer les cooldowns, l'immobilisation et le délai de déplacement de elapsed
         void Update(const Seconds elapsed) noexcept;
@@ -90,19 +91,51 @@ export namespace core {
         // Renvoie le temps restant avant de pouvoir réutiliser l'attaque index (0 si index invalide)
         Seconds AttackCooldownRemaining(const std::size_t index) const noexcept;
 
-        // Se téléporte sur target si elle est atteignable en marchant en au plus GetSpeed() pas,
-        // sans passer ni s'arrêter sur une case de obstacles. Refusé si le joueur est immobilisé,
+        // Se téléporte sur target si elle fait partie de MoveTiles. Refusé si le joueur est immobilisé,
         // ou si inCombat et que le délai de déplacement n'est pas écoulé (il est alors relancé).
         // Renvoie true si le joueur s'est déplacé.
         bool TryMoveTo(const Grid& grid, const GridPos target, const std::vector<GridPos>& obstacles,
                        const bool inCombat);
 
+    protected:
+        // Crée le personnage sur la case start, avec startHealth PV
+        explicit Player(const GridPos start);
+
     private:
-        int speed{startSpeed};
-        std::array<Cooldown, 3> attackCooldowns{};
+        std::array<Cooldown, attackCount> attackCooldowns{};
         Cooldown lock{};
         Cooldown moveCooldown{};
     };
+
+    // Motard (personnage par défaut) : vitesse moyenne, se déplace en marchant
+    class Biker final : public Player {
+    public:
+        static constexpr int speed{4};
+        static constexpr std::array<Attack, attackCount> attacks{helmetStrike, hornBlast, molotov};
+
+        // Crée le motard sur la case start
+        explicit Biker(const GridPos start);
+
+        // Renvoie "Motard"
+        std::string GetName() const override;
+
+        // Renvoie speed
+        int GetSpeed() const noexcept override;
+
+        // Renvoie attacks (casque, klaxon, cocktail)
+        const std::array<Attack, attackCount>& GetAttacks() const noexcept override;
+
+        // Marche : cases atteignables en au plus speed pas, murs et obstacles contournés
+        std::vector<GridPos> MoveTiles(const Grid& grid, const std::vector<GridPos>& obstacles) const override;
+    };
+
+    // Personnages jouables (choix du menu de démarrage)
+    enum class CharacterKind {
+        Biker
+    };
+
+    // Crée le personnage kind sur la case start
+    std::unique_ptr<Player> MakePlayer(const CharacterKind kind, const GridPos start);
 
     // Civil (joggeur) : n'attaque jamais, avance d'une case toutes les moveDelay, peut être blessé
     // par le joueur comme par les adversaires

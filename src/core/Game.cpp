@@ -4,7 +4,6 @@ import std;
 
 module core.game;
 
-import core.pathfinding;
 import core.wander;
 
 namespace core {
@@ -23,12 +22,12 @@ namespace core {
         }
     }
 
-    Game::Game(const std::uint32_t seed, const int width, const int height)
-        : Game{DungeonGenerator{seed}.Generate(width, height), seed} {}
+    Game::Game(const std::uint32_t seed, const int width, const int height, const CharacterKind character)
+        : Game{DungeonGenerator{seed}.Generate(width, height), seed, character} {}
 
-    Game::Game(Dungeon dungeon, const std::uint32_t seed)
+    Game::Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character)
         : dungeon{std::move(dungeon)},
-          player{this->dungeon.playerStart},
+          player{MakePlayer(character, this->dungeon.playerStart)},
           boss{Boss{this->dungeon.bossPosition}},
           random{seed},
           wanderWorker{std::make_unique<WanderWorker>(this->dungeon.grid, seed)} {
@@ -47,7 +46,7 @@ namespace core {
             return;
         }
         stats.survivalTime += std::max(elapsed, Seconds{0.0f});
-        player.Update(elapsed);
+        player->Update(elapsed);
         ActivateHostilesInPlayerRoom();
         for (auto& enemy : enemies) {
             UpdateHostile(*enemy, elapsed);
@@ -57,26 +56,26 @@ namespace core {
         }
         UpdateCivilians(elapsed);
         RemoveDead();
-        if (!player.IsAlive()) {
+        if (!player->IsAlive()) {
             state = GameState::GameOver;
         }
     }
 
     bool Game::TryMove(const GridPos target) {
         return state == GameState::Playing
-               && player.TryMoveTo(dungeon.grid, target, ObstacleTiles(), IsInCombat());
+               && player->TryMoveTo(dungeon.grid, target, ObstacleTiles(), IsInCombat());
     }
 
     bool Game::TryAttack(const std::size_t attackIndex, const GridPos target) {
         // La zone est vide si l'index ou la cible n'est pas valide
         const auto area = AttackArea(attackIndex, target);
-        if (state != GameState::Playing || area.empty() || !player.TryUseAttack(attackIndex)) {
+        if (state != GameState::Playing || area.empty() || !player->TryUseAttack(attackIndex)) {
             return false;
         }
 
         // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
-        const auto& attack = Player::attacks[attackIndex];
-        auto event = StrikeEvent{attack, player.GetPosition(), target, area, {}};
+        const auto& attack = player->GetAttacks()[attackIndex];
+        auto event = StrikeEvent{attack, player->GetPosition(), target, area, {}};
         const auto strike = [this, &area, &attack, &event](Hostile& hostile) {
             if (IsHit(hostile, area)) {
                 // PV réellement retirés (un adversaire presque mort perd moins que les dégâts de l'attaque)
@@ -93,7 +92,7 @@ namespace core {
         if (boss) {
             strike(*boss);
         }
-        player.Heal(StrikeCivilians(area, attack.damage, event.hits) * civilianKillHeal);
+        player->Heal(StrikeCivilians(area, attack.damage, event.hits) * civilianKillHeal);
         strikeEvents.push_back(std::move(event));
         RemoveDead();
         return true;
@@ -104,7 +103,7 @@ namespace core {
     }
 
     const Player& Game::GetPlayer() const noexcept {
-        return player;
+        return *player;
     }
 
     const std::vector<std::unique_ptr<Enemy>>& Game::GetEnemies() const noexcept {
@@ -128,7 +127,7 @@ namespace core {
     }
 
     bool Game::IsInCombat() const {
-        const auto room = RoomOf(player.GetPosition());
+        const auto room = RoomOf(player->GetPosition());
         if (!room) {
             return false;
         }
@@ -138,7 +137,7 @@ namespace core {
     }
 
     std::vector<GridPos> Game::PlayerReachableTiles() const {
-        return ReachableTiles(dungeon.grid, player.GetPosition(), player.GetSpeed(), ObstacleTiles());
+        return player->MoveTiles(dungeon.grid, ObstacleTiles());
     }
 
     std::vector<GridPos> Game::StrikeArea(const Hostile& hostile) const {
@@ -155,11 +154,11 @@ namespace core {
 
     std::vector<GridPos> Game::AttackTargets(const std::size_t attackIndex) const {
         auto targets = std::vector<GridPos>{};
-        if (attackIndex >= Player::attacks.size()) {
+        if (attackIndex >= Player::attackCount) {
             return targets;
         }
-        const auto& attack = Player::attacks[attackIndex];
-        const auto origin = player.GetPosition();
+        const auto& attack = player->GetAttacks()[attackIndex];
+        const auto origin = player->GetPosition();
         for (auto dy = -attack.range; dy <= attack.range; ++dy) {
             for (auto dx = -attack.range; dx <= attack.range; ++dx) {
                 const auto target = GridPos{origin.x + dx, origin.y + dy};
@@ -172,11 +171,11 @@ namespace core {
     }
 
     std::vector<GridPos> Game::AttackArea(const std::size_t attackIndex, const GridPos target) const {
-        if (attackIndex >= Player::attacks.size()
-            || !IsInRange(dungeon.grid, Player::attacks[attackIndex], player.GetPosition(), target)) {
+        if (attackIndex >= Player::attackCount
+            || !IsInRange(dungeon.grid, player->GetAttacks()[attackIndex], player->GetPosition(), target)) {
             return {};
         }
-        return AffectedTiles(dungeon.grid, Player::attacks[attackIndex], target);
+        return AffectedTiles(dungeon.grid, player->GetAttacks()[attackIndex], target);
     }
 
     std::vector<GridPos> Game::ImminentStrikeTiles(const Seconds warning) const {
@@ -224,7 +223,7 @@ namespace core {
     }
 
     void Game::ActivateHostilesInPlayerRoom() {
-        const auto room = RoomOf(player.GetPosition());
+        const auto room = RoomOf(player->GetPosition());
         if (!room) {
             return;
         }
@@ -246,11 +245,11 @@ namespace core {
         const auto& attack = hostile.GetAttackType();
         const auto origin = hostile.GetPosition();
         auto event = StrikeEvent{attack, origin, origin, StrikeArea(hostile), {}};
-        if (Contains(event.area, player.GetPosition())) {
-            const auto healthBefore = player.GetHealth();
-            player.TakeDamage(attack.damage);
-            stats.damageTaken += healthBefore - player.GetHealth();
-            event.hits.push_back(Hit{player.GetPosition(), attack.damage, HitTarget::Player});
+        if (Contains(event.area, player->GetPosition())) {
+            const auto healthBefore = player->GetHealth();
+            player->TakeDamage(attack.damage);
+            stats.damageTaken += healthBefore - player->GetHealth();
+            event.hits.push_back(Hit{player->GetPosition(), attack.damage, HitTarget::Player});
         }
         StrikeCivilians(event.area, attack.damage, event.hits);
         strikeEvents.push_back(std::move(event));
@@ -339,7 +338,7 @@ namespace core {
                     // Sol libre de la salle (jamais la sortie, le joueur ou un autre adversaire)
                     fits = fits && area.Contains(tile) && dungeon.grid.GetTile(tile) == TileType::Floor
                            && !Contains(taken, tile);
-                    distanceToPlayer = std::min(distanceToPlayer, ChebyshevDistance(tile, player.GetPosition()));
+                    distanceToPlayer = std::min(distanceToPlayer, ChebyshevDistance(tile, player->GetPosition()));
                 }
                 if (!fits) {
                     continue;
@@ -361,7 +360,7 @@ namespace core {
     }
 
     std::vector<GridPos> Game::TilesTakenByOthers(const Hostile& self) const {
-        auto tiles = std::vector<GridPos>{player.GetPosition()};
+        auto tiles = std::vector<GridPos>{player->GetPosition()};
         const auto add = [&tiles, &self](const Hostile& other) {
             if (&other != &self) {
                 const auto occupied = other.OccupiedTiles();
@@ -382,7 +381,7 @@ namespace core {
 
     std::vector<GridPos> Game::TilesTakenAround(const Civilian& self) const {
         auto tiles = ObstacleTiles();
-        tiles.push_back(player.GetPosition());
+        tiles.push_back(player->GetPosition());
         // La case de self elle-même n'est pas un obstacle pour lui (il la quitte)
         std::erase(tiles, self.GetPosition());
         return tiles;
