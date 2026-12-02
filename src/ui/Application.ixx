@@ -18,6 +18,7 @@ import ui.effects;
 import ui.deathScreen;
 import ui.startMenu;
 import ui.pauseMenu;
+import ui.upgradeMenu;
 
 export namespace ui {
 
@@ -55,18 +56,21 @@ export namespace ui {
         // Écran de mort : bouton sous la souris ; Rejouer (clic ou Entrée), Menu (clic ou M), Quitter (clic)
         void HandleDeathScreenInput();
 
+        // Choix d'un bonus (nouveau rang d'une attaque) : touches 1, 2 et 3 ; le choix est validé par core::Game
+        void HandleUpgradeInput();
+
         // Applique le choix de l'écran de mort
         void Apply(const DeathChoice choice);
 
         // Lance l'étage newLevel (préparé en arrière-plan s'il s'agit du suivant) avec le personnage choisi,
-        // 100 PV et les statistiques carriedStats ; remet à zéro les effets, la visée, la pause et l'écran de mort,
-        // puis fait préparer l'étage newLevel + 1
-        void StartLevel(const int newLevel, const core::GameStats carriedStats);
+        // 100 PV, les statistiques carriedStats et la progression des attaques carriedSkills ; remet à zéro les effets,
+        // la visée, la pause et l'écran de mort, puis fait préparer l'étage newLevel + 1
+        void StartLevel(const int newLevel, const core::GameStats carriedStats, const core::Player::Skills& carriedSkills);
 
-        // Commence une nouvelle partie à l'étage 1 (statistiques à zéro)
+        // Commence une nouvelle partie à l'étage 1 (statistiques et progression des attaques à zéro)
         void StartRun();
 
-        // Descend à l'étage suivant (le joueur est sur la bouche de métro ouverte) : statistiques conservées
+        // Descend à l'étage suivant (le joueur est sur la bouche de métro ouverte) : statistiques et progression conservées
         void Descend();
 
         // Renvoie la graine de l'étage suivant celui de la partie en cours

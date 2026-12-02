@@ -48,6 +48,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── Widgets.ixx / Widgets.cpp         # ui.widgets : voile, texte centré, boutons (communs aux écrans)
 │   │   ├── StartMenu.ixx / StartMenu.cpp     # ui.startMenu : menu de démarrage (choix du personnage, bouton Jouer)
 │   │   ├── PauseMenu.ixx / PauseMenu.cpp     # ui.pauseMenu : menu de pause (Continuer, Menu, Quitter)
+│   │   ├── UpgradeMenu.ixx / UpgradeMenu.cpp # ui.upgradeMenu : choix d'un bonus au passage de rang d'une attaque
 │   │   ├── DeathScreen.ixx / DeathScreen.cpp # ui.deathScreen : écran de mort (statistiques, boutons)
 │   │   ├── Window.ixx / Window.cpp           # ui.window : fenêtre RAII + canevas virtuel 1920x1080
 │   │   ├── Scene.ixx / Scene.cpp             # ui.scene : SceneView et tables par case d'une image (sans raylib)
@@ -67,6 +68,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
     ├── IsoMathTests.cpp
     ├── EffectsTests.cpp
     ├── DeathScreenTests.cpp
+    ├── UpgradeMenuTests.cpp
     ├── WidgetsTests.cpp
     ├── SceneTests.cpp
     ├── WanderTests.cpp
@@ -121,11 +123,10 @@ python tools/GenerateSprites.py
 | Clic gauche avec une attaque choisie | Attaque la case visée (une attaque de portée 0 frappe toujours autour du joueur) ; retour au déplacement si l'attaque part |
 | Clic droit | Annule l'attaque choisie |
 | Molette | Zoom par paliers x1 à x4 (x1 : vue fixe de toute la carte ; à partir de x2 : caméra centrée sur le joueur) |
-| `R` | Génère le quartier suivant (graine + 1) et replace tout le monde |
-| Écran de mort : `Entrée` ou bouton « Rejouer » | Relance le même quartier (même graine) |
-| Écran de mort : `R` ou bouton « Nouveau quartier » | Lance le quartier suivant (graine + 1) |
+| Écran de mort : `Entrée` ou bouton « Rejouer » | Nouvelle partie à l'étage 1 avec le même personnage |
 | Écran de mort : `M` ou bouton « Menu » | Revient au menu de démarrage (choix du personnage) |
 | Écran de mort : bouton « Quitter » | Quitte le jeu |
+| Nouveau rang d'une attaque : `1`, `2` ou `3` | Choisit l'un des bonus proposés (partie figée jusqu'au choix) |
 | `Échap` pendant la partie | Ouvre le menu de pause (partie figée) |
 | Pause : `Échap` ou bouton « Continuer » | Reprend la partie |
 | Pause : bouton « Menu » | Abandonne la partie et revient au menu de démarrage |
@@ -225,6 +226,27 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 - Orientation : le joueur regarde vers la case sous la souris, les adversaires se tournent vers le joueur (sprite retourné horizontalement).
 - Une attaque à distance ne peut jamais viser la case du joueur ; une attaque de portée 0 ne vise que lui.
 
+### Progression des attaques (modules `core.skills`, `core.entities`, `core.game` et `ui.upgradeMenu`)
+
+- Chaque attaque du joueur a sa propre progression : les PV réellement retirés aux voyous et au chef de gang avec cette attaque remplissent sa barre (les civils ne comptent pas).
+- 3 rangs, à 100, 300 et 700 dégâts cumulés. À chaque rang gagné, la partie se fige et 3 bonus tirés au hasard sont proposés ; on en choisit un avec `1`, `2` ou `3`. Si plusieurs rangs sont gagnés d'un coup, les choix s'enchaînent.
+- La progression est conservée d'un étage à l'autre et repart de zéro sur une nouvelle partie (mort, « Rejouer » ou retour au menu).
+- Le jeu utilise toujours l'attaque améliorée (`Player::GetEffectiveAttack`) : cases visables, zone, dégâts, recharge, immobilisation, barre d'attaques.
+
+| Bonus | Effet | Plafond / condition |
+|---|---|---|
+| Dégâts | +25 % | — |
+| Recharge | −25 % | 0,2 s minimum |
+| Zone | rayon +1 | rayon 3 ; jamais proposé pour une attaque sur une seule case |
+| Portée | +1 case | 6 cases ; jamais proposé pour une attaque centrée sur le joueur |
+| Immobilisation | −30 % | proposé seulement si l'attaque immobilise |
+| Brûlure | +30 % des dégâts, répartis sur 3 s | effet ajouté à l'étape 3 |
+| Étourdissement | compteur de frappe de l'adversaire retardé de 1,5 s | effet ajouté à l'étape 3 |
+| Recul | l'adversaire est poussé d'une case | effet ajouté à l'étape 3 |
+| Vol de vie | 15 % des dégâts réels rendus en PV | effet ajouté à l'étape 3 |
+
+Chaque bonus ne peut être pris qu'une fois par attaque.
+
 ### Effets des attaques (module `ui.effects`)
 
 `core::Game` enregistre chaque frappe (attaque, case de l'attaquant, case visée, zone, entités touchées avec leur type et leurs dégâts) dans un `StrikeEvent`. À chaque image, `ui::Application` les récupère avec `TakeStrikeEvents()` et les transforme en effets. `core` ne sait rien de l'affichage.
@@ -282,7 +304,7 @@ raylib ne dessine que depuis le thread principal, et la partie n'est jamais part
 
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `SkillsTests` vérifie la progression des attaques (rangs, choix des bonus, plafonds, bonus proposés sur 50 graines) ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `SkillsTests` vérifie la progression des attaques (rangs, choix des bonus, plafonds, bonus proposés sur 50 graines) ; `UpgradeMenuTests` vérifie les textes du choix de bonus ; `GameTests` et `EntitiesTests` vérifient aussi les dégâts crédités, la partie figée pendant le choix, les choix enchaînés et la progression reprise d'un étage à l'autre ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
 
 ## Conventions de code
 
@@ -312,6 +334,7 @@ Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du 
 - Valeurs invalides (dimensions de grille, de carte ou de salle, PV ≤ 0, génération impossible) refusées par une exception dédiée `core::GameException`.
 - Les PV ne deviennent jamais négatifs et des dégâts négatifs sont ignorés.
 - Les déplacements sont validés dans `core` (portée, murs, obstacles), jamais seulement dans l'interface.
+- Le choix d'un bonus est validé dans `core` (`Game::ChooseUpgrade` : état, offre, index, bonus pas encore pris) ; la progression ignore les dégâts négatifs et son cumul est borné au dernier seuil.
 - Programmation par contrat : `assert` sur les préconditions internes (actif en Debug) : index des cases dans le parcours en largeur et les tables du rendu, index des attaques choisies, sprites des personnages et des effets, cooldown non nul dans la barre d'attaques.
 - Génération bornée : nombre d'essais de placement et de passes d'amincissement limité (pas de boucle infinie).
 - Dépendances téléchargées depuis leurs dépôts officiels avec une version figée (`GIT_TAG`).

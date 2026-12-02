@@ -71,10 +71,34 @@ namespace core {
         if (!CanUseAttack(index)) {
             return false;
         }
-        const auto& attack = GetAttacks()[index];
+        // CanUseAttack a vérifié l'index : l'attaque améliorée existe
+        const auto attack = *GetEffectiveAttack(index);
         attackCooldowns[index].Restart(attack.cooldown);
         lock.Restart(attack.lockDuration);
         return true;
+    }
+
+    std::optional<Attack> Player::GetEffectiveAttack(const std::size_t index) const noexcept {
+        if (index >= attackCount) {
+            return std::nullopt;
+        }
+        return EffectiveAttack(GetAttacks()[index], skills[index]);
+    }
+
+    const Player::Skills& Player::GetSkills() const noexcept {
+        return skills;
+    }
+
+    void Player::SetSkills(const Skills& carried) noexcept {
+        skills = carried;
+    }
+
+    int Player::AddSkillDamage(const std::size_t index, const int amount) noexcept {
+        return index < attackCount ? skills[index].AddDamage(amount) : 0;
+    }
+
+    bool Player::ApplySkillBonus(const std::size_t index, const SkillBonus bonus) noexcept {
+        return index < attackCount && skills[index].ApplyBonus(bonus);
     }
 
     Seconds Player::AttackCooldownRemaining(const std::size_t index) const noexcept {

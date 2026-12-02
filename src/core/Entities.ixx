@@ -9,6 +9,7 @@ export module core.entities;
 import core.grid;
 import core.attacks;
 import core.pathfinding;
+import core.skills;
 
 export namespace core {
 
@@ -59,12 +60,16 @@ export namespace core {
 
     // Personnage jouable (classe abstraite) : 3 attaques à cooldown, une immobilisation après chaque attaque
     // et un délai entre deux déplacements dans les salles occupées. Chaque personnage (classe dérivée)
-    // définit sa vitesse, ses attaques et la forme de sa zone de déplacement.
+    // définit sa vitesse, ses attaques et la forme de sa zone de déplacement. Chaque attaque progresse
+    // (rangs et bonus, voir core.skills) : le jeu utilise toujours l'attaque améliorée.
     class Player : public Entity {
     public:
         static constexpr int startHealth{100};
         static constexpr std::size_t attackCount{3};             // Nombre d'attaques de chaque personnage
         static constexpr Seconds moveDelay{0.6f};                 // Délai entre deux déplacements en combat
+
+        // Progression des attaques, dans l'ordre de GetAttacks (conservée d'un étage à l'autre)
+        using Skills = std::array<SkillProgress, attackCount>;
 
         // Renvoie la vitesse (portée d'un déplacement, en cases)
         virtual int GetSpeed() const noexcept = 0;
@@ -74,6 +79,23 @@ export namespace core {
 
         // Renvoie la forme de la zone de déplacement du personnage
         virtual MoveStyle GetMoveStyle() const noexcept = 0;
+
+        // Renvoie l'attaque index avec les bonus de sa progression, ou std::nullopt si index est invalide
+        std::optional<Attack> GetEffectiveAttack(const std::size_t index) const noexcept;
+
+        // Renvoie la progression des attaques
+        const Skills& GetSkills() const noexcept;
+
+        // Remplace la progression des attaques (reprise de l'étage précédent)
+        void SetSkills(const Skills& carried) noexcept;
+
+        // Crédite amount dégâts réels à l'attaque index (index invalide ou valeur négative : sans effet).
+        // Renvoie le nombre de rangs gagnés.
+        int AddSkillDamage(const std::size_t index, const int amount) noexcept;
+
+        // Ajoute bonus à l'attaque index s'il reste un choix en attente et que le bonus n'est pas déjà pris.
+        // Renvoie true s'il est ajouté.
+        bool ApplySkillBonus(const std::size_t index, const SkillBonus bonus) noexcept;
 
         // Renvoie les cases où le personnage peut aller en un déplacement depuis sa position
         // (zone de forme GetMoveStyle et de portée GetSpeed), sans s'arrêter sur une case de obstacles
@@ -88,7 +110,8 @@ export namespace core {
         // Indique si l'attaque index existe et si son cooldown est terminé
         bool CanUseAttack(const std::size_t index) const noexcept;
 
-        // Lance l'attaque index si possible : relance son cooldown et immobilise le joueur.
+        // Lance l'attaque index si possible : relance son cooldown et immobilise le joueur
+        // (durées de l'attaque améliorée).
         // Renvoie true si l'attaque est lancée (l'application des dégâts est faite par le jeu).
         bool TryUseAttack(const std::size_t index) noexcept;
 
@@ -109,6 +132,7 @@ export namespace core {
         std::array<Cooldown, attackCount> attackCooldowns{};
         Cooldown lock{};
         Cooldown moveCooldown{};
+        Skills skills{};
     };
 
     // Civil (joggeur) : n'attaque jamais, avance d'une case toutes les moveDelay, peut être blessé

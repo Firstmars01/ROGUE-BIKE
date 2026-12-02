@@ -51,14 +51,20 @@ namespace ui {
     void DrawAttackBar(const core::Player& player, const std::optional<std::size_t> selected) {
         const auto boxes = AttackBoxes();
         for (auto index = std::size_t{0}; index < boxes.size(); ++index) {
-            const auto& attack = player.GetAttacks()[index];
+            // Attaque améliorée : dégâts et recharge affichés sont ceux réellement utilisés
+            const auto effective = player.GetEffectiveAttack(index);
+            if (!effective) {
+                continue;
+            }
+            const auto& attack = *effective;
             const auto& box = boxes[index];
             DrawBox(box, buttonColor);
 
             // Voile de cooldown : sa hauteur suit le temps restant (contrat : cooldown > 0)
             assert(attack.cooldown > core::Seconds{0.0f});
             const auto remaining = player.AttackCooldownRemaining(index);
-            DrawBox(LowerPart(box, remaining / attack.cooldown), cooldownColor);
+            // Borné à 1 : un bonus de recharge choisi pendant un cooldown le rend plus court que le temps restant
+            DrawBox(LowerPart(box, std::clamp(remaining / attack.cooldown, 0.0f, 1.0f)), cooldownColor);
 
             const auto isSelected = selected == index;
             DrawFrame(box, isSelected ? 3.0f : 1.0f, isSelected ? selectedBorderColor : borderColor);

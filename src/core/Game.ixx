@@ -10,6 +10,7 @@ import core.grid;
 import core.attacks;
 import core.entities;
 import core.characters;
+import core.skills;
 import core.dungeonGenerator;
 import core.wanderWorker;
 
@@ -17,8 +18,15 @@ export namespace core {
 
     // État de la partie
     enum class GameState {
-        Playing,   // Partie en cours
-        GameOver   // Le joueur n'a plus de PV : plus rien ne bouge
+        Playing,           // Partie en cours
+        ChoosingUpgrade,   // Une attaque a gagné un rang : partie figée jusqu'au choix d'un bonus
+        GameOver           // Le joueur n'a plus de PV : plus rien ne bouge
+    };
+
+    // Choix proposé quand une attaque gagne un rang : l'attaque et les bonus tirés au hasard
+    struct UpgradeOffer {
+        std::size_t attackIndex{0};               // Index de l'attaque dans Player::GetAttacks
+        std::vector<SkillBonus> bonuses{};        // De 1 à upgradeOfferCount bonus distincts
     };
 
     // Statistiques de la partie (affichées sur l'écran de mort)
@@ -74,9 +82,10 @@ export namespace core {
         // Place les entités sur un étage déjà construit (étage préparé à l'avance, tests).
         // seed : graine du hasard des sauts des adversaires ; character : personnage du joueur (100 PV) ;
         // level : numéro de l'étage (voyous et boss plus forts de 10 % par étage) ;
-        // carriedStats : statistiques des étages précédents, qui continuent de s'additionner
+        // carriedStats : statistiques des étages précédents, qui continuent de s'additionner ;
+        // carriedSkills : progression des attaques des étages précédents (vide pour une nouvelle partie)
         Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character = CharacterKind::Biker,
-             const int level = 1, const GameStats& carriedStats = {});
+             const int level = 1, const GameStats& carriedStats = {}, const Player::Skills& carriedSkills = {});
 
         // Fait avancer la partie de elapsed : temps de survie, minuteries du joueur, activation des adversaires
         // de la salle du joueur, frappes des adversaires prêts, pas des civils, retrait des morts, fin de partie
@@ -86,10 +95,11 @@ export namespace core {
         // Renvoie true si le joueur s'est déplacé.
         bool TryMove(const GridPos target);
 
-        // Lance l'attaque attackIndex du joueur sur target (pour une attaque de portée 0, target est la case
+        // Lance l'attaque attackIndex du joueur (améliorée par sa progression) sur target (pour une attaque de portée 0, target est la case
         // du joueur). Refusée si la cible n'est pas à portée ou en vue, ou si le cooldown n'est pas fini.
         // Les adversaires touchés perdent des PV et s'activent ; les civils touchés perdent des PV, et chaque
-        // civil tué rend civilianKillHeal PV au joueur. Renvoie true si l'attaque est lancée.
+        // civil tué rend civilianKillHeal PV au joueur. Les PV retirés aux adversaires font progresser l'attaque :
+        // à chaque rang gagné, la partie se fige jusqu'au choix d'un bonus. Renvoie true si l'attaque est lancée.
         bool TryAttack(const std::size_t attackIndex, const GridPos target);
 
         // Renvoie l'étage
@@ -149,7 +159,18 @@ export namespace core {
         // (à appeler à chaque image pour que la liste ne grossisse pas)
         std::vector<StrikeEvent> TakeStrikeEvents();
 
+        // Renvoie le choix de bonus en attente (état ChoosingUpgrade), ou std::nullopt
+        const std::optional<UpgradeOffer>& GetUpgradeOffer() const noexcept;
+
+        // Applique le bonus choice (index dans GetUpgradeOffer()->bonuses) puis passe au choix suivant,
+        // ou reprend la partie. Renvoie false (sans effet) si aucun choix n'attend ou si choice est invalide.
+        bool ChooseUpgrade(const std::size_t choice);
+
     private:
+        // Ouvre le choix de la première attaque qui a un rang sans bonus (partie figée),
+        // ou reprend la partie s'il n'y en a plus. Sans effet une fois la partie perdue.
+        void OpenNextUpgrade();
+
         // Appelle action sur chaque adversaire en vie : les ennemis, puis le boss
         void ForEachHostile(const std::function<void(Hostile&)>& action);
 
@@ -213,6 +234,7 @@ export namespace core {
         int level;                                        // Numéro de l'étage (1 au départ)
         std::mt19937 random;
         std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface
+        std::optional<UpgradeOffer> upgradeOffer;         // Choix de bonus en attente
         GameStats stats;
         std::vector<GridPos> pendingSteps;                // Cases des civils qui attendent une réponse du thread
         std::unique_ptr<WanderWorker> wanderWorker;       // Thread des pas des civils (unique_ptr : Game reste déplaçable)

@@ -31,7 +31,7 @@ namespace core {
         : Game{DungeonGenerator{SeedForLevel(1)}.Generate(width, height), SeedForLevel(1), character} {}
 
     Game::Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character, const int level,
-               const GameStats& carriedStats)
+               const GameStats& carriedStats, const Player::Skills& carriedSkills)
         : dungeon{std::move(dungeon)},
           player{MakePlayer(character, this->dungeon.playerStart)},
           boss{Boss{this->dungeon.bossPosition, level}},
@@ -47,6 +47,9 @@ namespace core {
         for (const auto& position : this->dungeon.civilianSpawns) {
             civilians.emplace_back(position, Seconds{firstStep(random)});
         }
+        // Progression reprise de l'étage précédent (un choix resté en attente est proposé tout de suite)
+        player->SetSkills(carriedSkills);
+        OpenNextUpgrade();
     }
 
     void Game::Update(const Seconds elapsed) {
@@ -76,22 +79,31 @@ namespace core {
             return false;
         }
 
-        // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
-        const auto& attack = player->GetAttacks()[attackIndex];
+        // Zone non vide : l'index a été vérifié par AttackArea, l'attaque améliorée existe
+        const auto attack = *player->GetEffectiveAttack(attackIndex);
         auto event = StrikeEvent{attack, player->GetPosition(), target, area, {}};
-        ForEachHostile([this, &area, &attack, &event](Hostile& hostile) {
+
+        // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
+        auto dealt = 0;
+        ForEachHostile([&area, &attack, &event, &dealt](Hostile& hostile) {
             if (IsHit(hostile, area)) {
                 // PV réellement retirés (un adversaire presque mort perd moins que les dégâts de l'attaque)
                 const auto healthBefore = hostile.GetHealth();
                 hostile.TakeDamage(attack.damage);
-                stats.damageDealt += healthBefore - hostile.GetHealth();
+                dealt += healthBefore - hostile.GetHealth();
                 hostile.Activate();
                 event.hits.push_back(Hit{hostile.GetPosition(), attack.damage, HitTarget::Hostile});
             }
         });
+        stats.damageDealt += dealt;
         player->Heal(StrikeCivilians(area, attack.damage, event.hits) * civilianKillHeal);
         strikeEvents.push_back(std::move(event));
         RemoveDead();
+
+        // Progression : seuls les PV retirés aux adversaires comptent (pas les civils)
+        if (player->AddSkillDamage(attackIndex, dealt) > 0) {
+            OpenNextUpgrade();
+        }
         return true;
     }
 
@@ -161,15 +173,15 @@ namespace core {
 
     std::vector<GridPos> Game::AttackTargets(const std::size_t attackIndex) const {
         auto targets = std::vector<GridPos>{};
-        if (attackIndex >= Player::attackCount) {
+        const auto attack = player->GetEffectiveAttack(attackIndex);
+        if (!attack) {
             return targets;
         }
-        const auto& attack = player->GetAttacks()[attackIndex];
         const auto origin = player->GetPosition();
-        for (auto dy = -attack.range; dy <= attack.range; ++dy) {
-            for (auto dx = -attack.range; dx <= attack.range; ++dx) {
+        for (auto dy = -attack->range; dy <= attack->range; ++dy) {
+            for (auto dx = -attack->range; dx <= attack->range; ++dx) {
                 const auto target = GridPos{origin.x + dx, origin.y + dy};
-                if (IsInRange(dungeon.grid, attack, origin, target)) {
+                if (IsInRange(dungeon.grid, *attack, origin, target)) {
                     targets.push_back(target);
                 }
             }
@@ -178,11 +190,11 @@ namespace core {
     }
 
     std::vector<GridPos> Game::AttackArea(const std::size_t attackIndex, const GridPos target) const {
-        if (attackIndex >= Player::attackCount
-            || !IsInRange(dungeon.grid, player->GetAttacks()[attackIndex], player->GetPosition(), target)) {
+        const auto attack = player->GetEffectiveAttack(attackIndex);
+        if (!attack || !IsInRange(dungeon.grid, *attack, player->GetPosition(), target)) {
             return {};
         }
-        return AffectedTiles(dungeon.grid, player->GetAttacks()[attackIndex], target);
+        return AffectedTiles(dungeon.grid, *attack, target);
     }
 
     std::vector<GridPos> Game::ImminentStrikeTiles(const Seconds warning) const {
@@ -197,6 +209,41 @@ namespace core {
 
     std::vector<StrikeEvent> Game::TakeStrikeEvents() {
         return std::exchange(strikeEvents, {});
+    }
+
+    const std::optional<UpgradeOffer>& Game::GetUpgradeOffer() const noexcept {
+        return upgradeOffer;
+    }
+
+    bool Game::ChooseUpgrade(const std::size_t choice) {
+        // Choix validé ici (et non dans l'interface) : état, offre et index
+        if (state != GameState::ChoosingUpgrade || !upgradeOffer || choice >= upgradeOffer->bonuses.size()
+            || !player->ApplySkillBonus(upgradeOffer->attackIndex, upgradeOffer->bonuses[choice])) {
+            return false;
+        }
+        OpenNextUpgrade();
+        return true;
+    }
+
+    void Game::OpenNextUpgrade() {
+        if (state == GameState::GameOver) {
+            return;
+        }
+        // Première attaque qui a un rang sans bonus et au moins un bonus encore possible
+        const auto& skills = player->GetSkills();
+        for (auto index = std::size_t{0}; index < skills.size(); ++index) {
+            if (skills[index].PendingChoices() <= 0) {
+                continue;
+            }
+            auto bonuses = DrawOffers(skills[index], player->GetAttacks()[index], random);
+            if (!bonuses.empty()) {
+                upgradeOffer = UpgradeOffer{index, std::move(bonuses)};
+                state = GameState::ChoosingUpgrade;
+                return;
+            }
+        }
+        upgradeOffer.reset();
+        state = GameState::Playing;
     }
 
     void Game::ForEachHostile(const std::function<void(Hostile&)>& action) {

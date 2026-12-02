@@ -57,6 +57,10 @@ namespace ui {
             HandlePauseInput();
             return;
         }
+        if (game.GetState() == core::GameState::ChoosingUpgrade) {
+            HandleUpgradeInput();
+            return;
+        }
         if (IsKeyPressed(KEY_ESCAPE)) {
             paused = true;
             return;
@@ -159,6 +163,14 @@ namespace ui {
         }
     }
 
+    void Application::HandleUpgradeInput() {
+        for (auto index = std::size_t{0}; index < attackKeys.size(); ++index) {
+            if (IsKeyPressed(attackKeys[index]) && game.ChooseUpgrade(index)) {
+                return;
+            }
+        }
+    }
+
     void Application::Apply(const DeathChoice choice) {
         switch (choice) {
             case DeathChoice::Replay:
@@ -173,9 +185,10 @@ namespace ui {
         }
     }
 
-    void Application::StartLevel(const int newLevel, const core::GameStats carriedStats) {
+    void Application::StartLevel(const int newLevel, const core::GameStats carriedStats,
+                                 const core::Player::Skills& carriedSkills) {
         const auto seed = core::Game::SeedForLevel(newLevel);
-        game = core::Game{preloader.Take(seed), seed, character, newLevel, carriedStats};
+        game = core::Game{preloader.Take(seed), seed, character, newLevel, carriedStats, carriedSkills};
         preloader.Prepare(NextLevelSeed());
         effects.Clear();
         hoveredDescend = false;
@@ -187,11 +200,13 @@ namespace ui {
     }
 
     void Application::StartRun() {
-        StartLevel(core::firstLevel, core::GameStats{});
+        StartLevel(core::firstLevel, core::GameStats{}, core::Player::Skills{});
     }
 
     void Application::Descend() {
-        StartLevel(game.GetLevel() + 1, game.GetStats());
+        // Copie de la progression avant que la partie ne soit remplacée
+        const auto skills = game.GetPlayer().GetSkills();
+        StartLevel(game.GetLevel() + 1, game.GetStats(), skills);
     }
 
     std::uint32_t Application::NextLevelSeed() const noexcept {
@@ -227,9 +242,12 @@ namespace ui {
         if (!selectedAttack) {
             return std::nullopt;
         }
-        // Contrat : selectedAttack n'est choisie que par ToggleAttack (index vérifié)
-        assert(*selectedAttack < core::Player::attackCount);
-        if (game.GetPlayer().GetAttacks()[*selectedAttack].range == 0) {
+        // Attaque améliorée (std::nullopt si l'index est invalide)
+        const auto attack = game.GetPlayer().GetEffectiveAttack(*selectedAttack);
+        if (!attack) {
+            return std::nullopt;
+        }
+        if (attack->range == 0) {
             return game.GetPlayer().GetPosition();
         }
         return hoveredTile;
@@ -275,6 +293,9 @@ namespace ui {
             DrawDeathScreen(game.GetStats(), hoveredDeathButton);
         } else if (paused) {
             DrawPauseMenu(hoveredPauseButton);
+        } else if (const auto& offer = game.GetUpgradeOffer()) {
+            // Index fourni par core::Game : toujours une attaque du joueur
+            DrawUpgradeMenu(*offer, game.GetPlayer().GetAttacks()[offer->attackIndex].name);
         }
     }
 

@@ -9,6 +9,7 @@ import core.grid;
 import core.attacks;
 import core.entities;
 import core.characters;
+import core.skills;
 import core.dungeonGenerator;
 import core.game;
 
@@ -545,6 +546,9 @@ TEST_CASE("La bouche de metro s'ouvre quand le dernier adversaire meurt, puis le
     while (game.GetBoss()) {
         REQUIRE_FALSE(game.IsExitOpen());
         REQUIRE(game.TryAttack(2, GridPos{20, 3}));
+        while (game.GetUpgradeOffer()) {   // nouveau rang : on prend le premier bonus proposé
+            REQUIRE(game.ChooseUpgrade(0));
+        }
         game.Update(fuelCan.cooldown);
     }
     REQUIRE(game.GetPlayer().GetHealth() == 100);   // jamais touché
@@ -581,4 +585,73 @@ TEST_CASE("Les statistiques des etages precedents continuent de s'additionner", 
     REQUIRE(game.GetStats().damageDealt == 175);
     REQUIRE(game.GetStats().survivalTime == Seconds{41.0f});
     REQUIRE(game.GetStats().bossesDefeated == 1);
+}
+
+// ----- Progression des attaques -----
+
+TEST_CASE("Les PV retires aux adversaires font progresser l'attaque utilisee, pas ceux des civils", "[skills]") {
+    auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}, {GridPos{11, 0}}), 1};
+    REQUIRE(game.TryAttack(1, GridPos{10, 1}));   // klaxon : 20 dégâts au voyou et au civil
+    REQUIRE(game.GetPlayer().GetSkills()[1].GetDamage() == 20);
+    REQUIRE(game.GetPlayer().GetSkills()[0].GetDamage() == 0);
+    REQUIRE(game.GetState() == GameState::Playing);
+}
+
+TEST_CASE("Un nouveau rang fige la partie jusqu'au choix d'un bonus", "[skills]") {
+    auto game = Game{MakeBossFortress(), 1, CharacterKind::ChopperBiker};
+    REQUIRE(game.TryAttack(2, GridPos{20, 3}));   // bidon : 70
+    REQUIRE_FALSE(game.GetUpgradeOffer().has_value());
+    game.Update(fuelCan.cooldown);
+    REQUIRE(game.TryAttack(2, GridPos{20, 3}));   // 140 : rang 1
+
+    REQUIRE(game.GetState() == GameState::ChoosingUpgrade);
+    const auto offer = *game.GetUpgradeOffer();
+    REQUIRE(offer.attackIndex == 2);
+    REQUIRE(offer.bonuses.size() == upgradeOfferCount);
+
+    // Partie figée : ni temps, ni attaque, ni déplacement
+    game.Update(Seconds{10.0f});
+    REQUIRE(game.GetStats().survivalTime == fuelCan.cooldown);
+    REQUIRE_FALSE(game.TryAttack(0, GridPos{17, 3}));
+    REQUIRE_FALSE(game.TryMove(GridPos{17, 3}));
+
+    // Choix validé par la partie
+    REQUIRE_FALSE(game.ChooseUpgrade(upgradeOfferCount));
+    REQUIRE(game.ChooseUpgrade(1));
+    REQUIRE(game.GetPlayer().GetSkills()[2].Has(offer.bonuses[1]));
+    REQUIRE(game.GetState() == GameState::Playing);
+    REQUIRE_FALSE(game.GetUpgradeOffer().has_value());
+    REQUIRE_FALSE(game.ChooseUpgrade(0));          // plus rien à choisir
+}
+
+TEST_CASE("Deux rangs gagnes d'un coup donnent deux choix a la suite", "[skills]") {
+    auto skills = Player::Skills{};
+    skills[0].AddDamage(300);                      // rang 2 sans bonus choisi
+    auto game = Game{MakeArena(GridPos{1, 1}, {}), 1, CharacterKind::Biker, 1, {}, skills};
+    REQUIRE(game.GetState() == GameState::ChoosingUpgrade);
+    REQUIRE(game.ChooseUpgrade(0));
+    REQUIRE(game.GetState() == GameState::ChoosingUpgrade);
+    const auto second = *game.GetUpgradeOffer();
+    REQUIRE(std::ranges::none_of(second.bonuses, [&game](const SkillBonus bonus) {
+        return game.GetPlayer().GetSkills()[0].Has(bonus);   // jamais un bonus déjà pris
+    }));
+    REQUIRE(game.ChooseUpgrade(0));
+    REQUIRE(game.GetState() == GameState::Playing);
+}
+
+TEST_CASE("La progression reprise d'un etage precedent ameliore les attaques", "[skills]") {
+    auto skills = Player::Skills{};
+    skills[0].AddDamage(300);
+    REQUIRE(skills[0].ApplyBonus(SkillBonus::Damage));   // casque : 25 -> 31
+    REQUIRE(skills[0].ApplyBonus(SkillBonus::Range));    // portée 1 -> 2
+    auto game = Game{MakeArena(GridPos{9, 2}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 1,
+                     CharacterKind::Biker, 2, {}, skills};
+    REQUIRE(game.GetState() == GameState::Playing);
+    REQUIRE(game.GetPlayer().GetSkills()[0].GetRank() == 2);
+
+    const auto targets = game.AttackTargets(0);
+    REQUIRE(std::ranges::find(targets, GridPos{11, 2}) != targets.end());   // à 2 cases
+    REQUIRE(game.TryAttack(0, GridPos{11, 2}));
+    REQUIRE(game.GetEnemies()[0]->GetHealth() == 82 - 31);                  // voyou de l'étage 2 : 82 PV
+    REQUIRE(game.TakeStrikeEvents()[0].attack.damage == 31);
 }

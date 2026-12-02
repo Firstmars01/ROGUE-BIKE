@@ -9,6 +9,7 @@ import core.attacks;
 import core.entities;
 import core.characters;
 import core.pathfinding;
+import core.skills;
 
 using namespace core;
 
@@ -258,4 +259,38 @@ TEST_CASE("Un ennemi et le boss d'un etage profond ont plus de PV", "[levels]") 
     REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast, 2}.GetHealth() == 82);
     REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast}.GetHealth() == 75);
     REQUIRE(Boss{GridPos{0, 0}, 4}.GetHealth() == 1300);
+}
+
+// ----- Progression des attaques -----
+
+TEST_CASE("GetEffectiveAttack renvoie l'attaque amelioree, ou rien pour un index invalide", "[player][skills]") {
+    auto player = Biker{GridPos{0, 0}};
+    REQUIRE(player.GetEffectiveAttack(0)->damage == helmetStrike.damage);   // sans bonus
+    REQUIRE_FALSE(player.GetEffectiveAttack(3).has_value());
+
+    REQUIRE(player.AddSkillDamage(0, 100) == 1);                            // rang 1 : un choix
+    REQUIRE(player.ApplySkillBonus(0, SkillBonus::Damage));
+    REQUIRE(player.GetEffectiveAttack(0)->damage == helmetStrike.damage + PercentOf(helmetStrike.damage, damageBonusPercent));
+    REQUIRE(player.GetAttacks()[0].damage == helmetStrike.damage);         // l'attaque de base ne change pas
+}
+
+TEST_CASE("La progression refuse les index invalides", "[player][skills]") {
+    auto player = Biker{GridPos{0, 0}};
+    REQUIRE(player.AddSkillDamage(5, 500) == 0);
+    REQUIRE_FALSE(player.ApplySkillBonus(5, SkillBonus::Damage));
+    REQUIRE_FALSE(player.ApplySkillBonus(0, SkillBonus::Damage));           // aucun choix en attente
+}
+
+TEST_CASE("TryUseAttack utilise la recharge et l'immobilisation ameliorees", "[player][skills]") {
+    auto skills = Player::Skills{};
+    skills[2].AddDamage(300);                                              // cocktail : rang 2
+    REQUIRE(skills[2].ApplyBonus(SkillBonus::Cooldown));
+    REQUIRE(skills[2].ApplyBonus(SkillBonus::Lock));
+    auto player = Biker{GridPos{0, 0}};
+    player.SetSkills(skills);
+
+    REQUIRE(player.TryUseAttack(2));
+    REQUIRE(player.AttackCooldownRemaining(2).count() == Catch::Approx(3.75f));   // 5 s - 25 %
+    player.Update(Seconds{1.4f});                                          // immobilisation : 2 s - 30 % = 1,4 s
+    REQUIRE_FALSE(player.IsLocked());
 }
