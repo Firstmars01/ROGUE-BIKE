@@ -149,9 +149,9 @@ namespace core {
 
     // ----- Enemy -----
 
-    Enemy::Enemy(const GridPos position, const EnemyKind kind)
-        : Hostile{position, startHealth,
-                  kind == EnemyKind::Fast ? knifeStab : batSwing,
+    Enemy::Enemy(const GridPos position, const EnemyKind kind, const int level)
+        : Hostile{position, ScaleForLevel(startHealth, level),
+                  ScaledForLevel(kind == EnemyKind::Fast ? knifeStab : batSwing, level),
                   kind == EnemyKind::Fast ? fastPreferredDistance : heavyPreferredDistance},
           kind{kind} {}
 
@@ -187,7 +187,8 @@ namespace core {
 
     // ----- Boss -----
 
-    Boss::Boss(const GridPos topLeft) : Hostile{topLeft, startHealth, shockwave, preferredDistance} {}
+    Boss::Boss(const GridPos topLeft, const int level)
+        : Hostile{topLeft, ScaleForLevel(startHealth, level), ScaledForLevel(shockwave, level), preferredDistance} {}
 
     std::string Boss::GetName() const {
         return "Chef de gang";

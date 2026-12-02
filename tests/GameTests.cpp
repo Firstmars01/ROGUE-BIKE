@@ -33,7 +33,7 @@ static Dungeon MakeArena(const GridPos playerStart, const std::vector<EnemySpawn
 }
 
 TEST_CASE("Une partie generee place le joueur, les ennemis, les civils et le boss", "[game]") {
-    const auto game = Game{42, 60, 45};
+    const auto game = Game{60, 45};
     REQUIRE(game.GetPlayer().GetPosition() == game.GetDungeon().playerStart);
     REQUIRE(game.GetEnemies().size() == game.GetDungeon().enemySpawns.size());
     REQUIRE(game.GetCivilians().size() == game.GetDungeon().civilianSpawns.size());
@@ -357,7 +357,8 @@ TEST_CASE("Une nouvelle partie a des statistiques a zero", "[stats]") {
     REQUIRE(stats.damageDealt == 0);
     REQUIRE(stats.damageTaken == 0);
     REQUIRE(stats.survivalTime == Seconds{0.0f});
-    REQUIRE_FALSE(stats.bossDefeated);
+    REQUIRE(stats.bossesDefeated == 0);
+    REQUIRE(stats.levelReached == 1);
 }
 
 TEST_CASE("Les degats infliges comptent les PV reellement retires et les ennemis tues", "[stats]") {
@@ -368,7 +369,7 @@ TEST_CASE("Les degats infliges comptent les PV reellement retires et les ennemis
     }
     REQUIRE(game.GetStats().damageDealt == 75);
     REQUIRE(game.GetStats().enemiesKilled == 1);
-    REQUIRE_FALSE(game.GetStats().bossDefeated);
+    REQUIRE(game.GetStats().bossesDefeated == 0);
 }
 
 TEST_CASE("Le klaxon sur le boss ne compte qu'une fois ses degats", "[stats]") {
@@ -503,4 +504,82 @@ TEST_CASE("Le biker a chopper ne se deplace qu'en ligne droite", "[characters]")
     auto game = Game{MakeArena(GridPos{1, 1}, {}), 1, CharacterKind::ChopperBiker};
     REQUIRE_FALSE(game.TryMove(GridPos{2, 2}));   // diagonale : refusée
     REQUIRE(game.TryMove(GridPos{3, 1}));         // 2 cases en ligne droite
+}
+
+// ----- Bouche de métro et étages -----
+
+TEST_CASE("La graine d'un etage est son numero", "[levels]") {
+    STATIC_REQUIRE(Game::SeedForLevel(1) == 1);
+    STATIC_REQUIRE(Game::SeedForLevel(5) == 5);
+    STATIC_REQUIRE(Game::SeedForLevel(0) == 1);   // étage invalide : étage 1
+}
+
+TEST_CASE("La bouche de metro reste fermee tant qu'il reste un adversaire", "[levels]") {
+    // Joueur à côté de la sortie (19,3), dans la salle du boss
+    auto game = Game{MakeArena(GridPos{18, 3}, {}), 1};
+    REQUIRE_FALSE(game.IsExitOpen());
+    const auto reachable = game.PlayerReachableTiles();
+    REQUIRE(std::ranges::find(reachable, GridPos{19, 3}) == reachable.end());
+    REQUIRE_FALSE(game.TryMove(GridPos{19, 3}));
+    REQUIRE_FALSE(game.IsOnOpenExit());
+}
+
+// Salle du boss murée : il ne reste que ses 4 cases (20..21, 3..4), la sortie (19,3) et le couloir (16..18, 3).
+// Le boss ne peut plus sauter, et le joueur en (16,3) est à 4 cases : hors de portée de l'onde de choc (rayon 3).
+static Dungeon MakeBossFortress() {
+    auto dungeon = MakeArena(GridPos{16, 3}, {});
+    for (auto y = 0; y < 8; ++y) {
+        for (auto x = 16; x < 24; ++x) {
+            const auto pos = GridPos{x, y};
+            const auto keep = (y == 3 && x <= 19) || (x >= 20 && x <= 21 && y >= 3 && y <= 4);
+            if (!keep) {
+                dungeon.grid.SetTile(pos, TileType::Wall);
+            }
+        }
+    }
+    return dungeon;
+}
+
+TEST_CASE("La bouche de metro s'ouvre quand le dernier adversaire meurt, puis le joueur peut y aller", "[levels]") {
+    auto game = Game{MakeBossFortress(), 1, CharacterKind::ChopperBiker};
+    // Bidon d'essence (portée 4, 70 dégâts) sur le boss, un lancer par cooldown
+    while (game.GetBoss()) {
+        REQUIRE_FALSE(game.IsExitOpen());
+        REQUIRE(game.TryAttack(2, GridPos{20, 3}));
+        game.Update(fuelCan.cooldown);
+    }
+    REQUIRE(game.GetPlayer().GetHealth() == 100);   // jamais touché
+    REQUIRE(game.IsExitOpen());
+    REQUIRE(game.GetStats().bossesDefeated == 1);
+
+    // Le biker avance en ligne droite de 2 cases : (16,3) -> (18,3) -> sortie (19,3)
+    REQUIRE(game.TryMove(GridPos{18, 3}));
+    REQUIRE_FALSE(game.IsOnOpenExit());
+    REQUIRE(game.TryMove(GridPos{19, 3}));
+    REQUIRE(game.IsOnOpenExit());
+}
+
+TEST_CASE("Les adversaires sont plus forts de 10 % par etage", "[levels]") {
+    const auto game = Game{MakeArena(GridPos{1, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 1,
+                           CharacterKind::Biker, 3};
+    REQUIRE(game.GetLevel() == 3);
+    REQUIRE(game.GetEnemies()[0]->GetHealth() == 90);                    // 75 x 1,2
+    REQUIRE(game.GetEnemies()[0]->GetAttackType().damage == 30);         // batte : 25 x 1,2
+    REQUIRE(game.GetBoss()->GetHealth() == 1200);
+    REQUIRE(game.GetBoss()->GetAttackType().damage == 48);               // onde de choc : 40 x 1,2
+    REQUIRE(game.GetPlayer().GetHealth() == 100);                        // le joueur repart à 100 PV
+}
+
+TEST_CASE("Les statistiques des etages precedents continuent de s'additionner", "[levels]") {
+    const auto previous = GameStats{3, 150, 60, Seconds{40.0f}, 1, 2, 1};
+    auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 2,
+                     CharacterKind::Biker, 2, previous};
+    REQUIRE(game.GetStats().levelReached == 2);
+    REQUIRE(game.GetStats().enemiesKilled == 3);
+
+    REQUIRE(game.TryAttack(0, GridPos{11, 2}));   // casque : 25 dégâts de plus
+    game.Update(Seconds{1.0f});
+    REQUIRE(game.GetStats().damageDealt == 175);
+    REQUIRE(game.GetStats().survivalTime == Seconds{41.0f});
+    REQUIRE(game.GetStats().bossesDefeated == 1);
 }

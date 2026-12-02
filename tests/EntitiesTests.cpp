@@ -241,3 +241,21 @@ TEST_CASE("Un civil attend son premier pas, puis moveDelay entre deux pas", "[ci
     civilian.Update(Civilian::moveDelay - Seconds{0.5f});
     REQUIRE(civilian.IsReadyToMove());
 }
+
+// ----- Difficulté par étage -----
+
+TEST_CASE("ScaleForLevel ajoute 10 % par etage apres le premier", "[levels]") {
+    STATIC_REQUIRE(ScaleForLevel(100, 1) == 100);
+    STATIC_REQUIRE(ScaleForLevel(100, 2) == 110);
+    STATIC_REQUIRE(ScaleForLevel(1000, 5) == 1400);
+    STATIC_REQUIRE(ScaleForLevel(75, 2) == 82);    // arrondi à l'entier inférieur
+    STATIC_REQUIRE(ScaleForLevel(100, 0) == 100);  // étage invalide : étage 1
+    STATIC_REQUIRE(ScaledForLevel(shockwave, 3).damage == 48);
+    STATIC_REQUIRE(ScaledForLevel(shockwave, 3).radius == shockwave.radius);
+}
+
+TEST_CASE("Un ennemi et le boss d'un etage profond ont plus de PV", "[levels]") {
+    REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast, 2}.GetHealth() == 82);
+    REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast}.GetHealth() == 75);
+    REQUIRE(Boss{GridPos{0, 0}, 4}.GetHealth() == 1300);
+}

@@ -24,11 +24,11 @@ namespace ui {
 
     Application::Application()
         : window{core::windowWidth, core::windowHeight, core::windowTitle, core::targetFps},
-          seed{core::dungeonSeed},
-          game{core::dungeonSeed, core::mapWidth, core::mapHeight, character},
+          seed{core::Game::SeedForLevel(core::firstLevel)},
+          game{core::mapWidth, core::mapHeight, character},
           preloader{core::mapWidth, core::mapHeight},
           renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()},
-          effects{renderer.GetOrigin(), core::dungeonSeed},
+          effects{renderer.GetOrigin(), seed},
           roster{MakeRoster()} {
         preloader.Prepare(seed + 1);
     }

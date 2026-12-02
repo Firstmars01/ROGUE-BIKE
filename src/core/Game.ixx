@@ -27,8 +27,9 @@ export namespace core {
         int damageDealt{0};              // PV réellement retirés aux adversaires
         int damageTaken{0};              // PV réellement perdus par le joueur
         Seconds survivalTime{0.0f};      // Temps de jeu tant que la partie est en cours
-        bool bossDefeated{false};        // true si le boss a été tué
+        int bossesDefeated{0};           // Chefs de gang tués (un par étage)
         int civiliansKilled{0};          // Civils tués (par le joueur ou par les adversaires)
+        int levelReached{1};             // Étage le plus profond atteint
     };
 
     // Type d'entité touchée par une frappe
@@ -62,13 +63,21 @@ export namespace core {
         // PV rendus au joueur pour chaque civil qu'il tue
         static constexpr int civilianKillHeal{10};
 
-        // Génère un étage width x height avec seed et place toutes les entités ; character : personnage du joueur
-        Game(const std::uint32_t seed, const int width, const int height,
-             const CharacterKind character = CharacterKind::Biker);
+        // Renvoie la graine de l'étage level : son numéro (l'étage 1 a la graine 1, l'étage 2 la graine 2...)
+        static constexpr std::uint32_t SeedForLevel(const int level) noexcept {
+            return static_cast<std::uint32_t>(std::max(level, 1));
+        }
+
+        // Génère l'étage 1 (width x height, graine SeedForLevel(1)) et place toutes les entités ;
+        // character : personnage du joueur
+        Game(const int width, const int height, const CharacterKind character = CharacterKind::Biker);
 
         // Place les entités sur un étage déjà construit (étage préparé à l'avance, tests).
-        // seed : graine du hasard des sauts des adversaires ; character : personnage du joueur
-        Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character = CharacterKind::Biker);
+        // seed : graine du hasard des sauts des adversaires ; character : personnage du joueur (100 PV) ;
+        // level : numéro de l'étage (voyous et boss plus forts de 10 % par étage) ;
+        // carriedStats : statistiques des étages précédents, qui continuent de s'additionner
+        Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character = CharacterKind::Biker,
+             const int level = 1, const GameStats& carriedStats = {});
 
         // Fait avancer la partie de elapsed : temps de survie, minuteries du joueur, activation des adversaires
         // de la salle du joueur, frappes des adversaires prêts, pas des civils, retrait des morts, fin de partie
@@ -101,6 +110,15 @@ export namespace core {
 
         // Renvoie l'état de la partie
         GameState GetState() const noexcept;
+
+        // Renvoie le numéro de l'étage
+        int GetLevel() const noexcept;
+
+        // Indique si la bouche de métro est ouverte : tous les voyous et le chef de gang sont morts
+        bool IsExitOpen() const noexcept;
+
+        // Indique si le joueur est sur la bouche de métro ouverte (il peut descendre à l'étage suivant)
+        bool IsOnOpenExit() const noexcept;
 
         // Renvoie les statistiques de la partie
         const GameStats& GetStats() const noexcept;
@@ -138,6 +156,9 @@ export namespace core {
 
         // Renvoie les cases occupées par les adversaires et les civils (le joueur ne peut ni s'y arrêter ni les traverser)
         std::vector<GridPos> ObstacleTiles() const;
+
+        // Renvoie les obstacles du joueur : ObstacleTiles, plus la bouche de métro tant qu'elle est fermée
+        std::vector<GridPos> PlayerObstacles() const;
 
         // Active les adversaires de la salle où se trouve le joueur
         void ActivateHostilesInPlayerRoom();
@@ -178,6 +199,7 @@ export namespace core {
         std::optional<Boss> boss;
         std::vector<Civilian> civilians;
         GameState state{GameState::Playing};
+        int level;                                        // Numéro de l'étage (1 au départ)
         std::mt19937 random;
         std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface
         GameStats stats;

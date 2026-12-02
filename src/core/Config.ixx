@@ -12,6 +12,6 @@ export namespace core {
     inline constexpr std::string_view windowTitle{"Rogue Bike"};    // Titre de la fenêtre
     inline constexpr int mapWidth{60};                              // Largeur de la carte (cases)
     inline constexpr int mapHeight{45};                             // Hauteur de la carte (cases)
-    inline constexpr std::uint32_t dungeonSeed{42};                 // Graine fixe de la démo
+    inline constexpr int firstLevel{1};                              // Étage de départ d'une partie (graine = numéro d'étage)
 
 }

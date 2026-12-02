@@ -186,6 +186,18 @@ export namespace core {
         Heavy   // Batte : grande zone, beaucoup de dégâts, cooldown long
     };
 
+    // Renvoie value augmentée de 10 % par étage après le premier (étage 1 : value ; étage 3 : value x 1,2).
+    // Un étage < 1 compte comme l'étage 1.
+    constexpr int ScaleForLevel(const int value, const int level) noexcept {
+        return value * (9 + std::max(level, 1)) / 10;
+    }
+
+    // Renvoie attack avec ses dégâts adaptés à l'étage level
+    constexpr Attack ScaledForLevel(Attack attack, const int level) noexcept {
+        attack.damage = ScaleForLevel(attack.damage, level);
+        return attack;
+    }
+
     // Ennemi : un voyou du quartier
     class Enemy final : public Hostile {
     public:
@@ -193,8 +205,8 @@ export namespace core {
         static constexpr int fastPreferredDistance{1};    // Rapide : colle au joueur (couteau)
         static constexpr int heavyPreferredDistance{2};   // Costaud : reste plus loin (batte)
 
-        // Crée un ennemi de type kind sur la case position
-        Enemy(const GridPos position, const EnemyKind kind);
+        // Crée un ennemi de type kind sur la case position ; PV et dégâts adaptés à l'étage level
+        Enemy(const GridPos position, const EnemyKind kind, const int level = 1);
 
         // Renvoie le type de l'ennemi
         EnemyKind GetKind() const noexcept;
@@ -214,8 +226,8 @@ export namespace core {
         static constexpr int startHealth{1000};
         static constexpr int preferredDistance{3};        // Portée de l'onde de choc
 
-        // Crée le boss avec topLeft comme case en haut à gauche
-        explicit Boss(const GridPos topLeft);
+        // Crée le boss avec topLeft comme case en haut à gauche ; PV et dégâts adaptés à l'étage level
+        explicit Boss(const GridPos topLeft, const int level = 1);
 
         // Renvoie "Chef de gang"
         std::string GetName() const override;

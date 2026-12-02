@@ -17,17 +17,21 @@ namespace core {
         }
     }
 
-    Game::Game(const std::uint32_t seed, const int width, const int height, const CharacterKind character)
-        : Game{DungeonGenerator{seed}.Generate(width, height), seed, character} {}
+    Game::Game(const int width, const int height, const CharacterKind character)
+        : Game{DungeonGenerator{SeedForLevel(1)}.Generate(width, height), SeedForLevel(1), character} {}
 
-    Game::Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character)
+    Game::Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character, const int level,
+               const GameStats& carriedStats)
         : dungeon{std::move(dungeon)},
           player{MakePlayer(character, this->dungeon.playerStart)},
-          boss{Boss{this->dungeon.bossPosition}},
+          boss{Boss{this->dungeon.bossPosition, level}},
+          level{std::max(level, 1)},
           random{seed},
+          stats{carriedStats},
           wanderWorker{std::make_unique<WanderWorker>(this->dungeon.grid, seed)} {
+        stats.levelReached = this->level;
         for (const auto& spawn : this->dungeon.enemySpawns) {
-            enemies.push_back(std::make_unique<Enemy>(spawn.position, spawn.kind));
+            enemies.push_back(std::make_unique<Enemy>(spawn.position, spawn.kind, this->level));
         }
         // Premier pas de chaque civil à un moment différent
         auto firstStep = std::uniform_real_distribution<float>{0.0f, Civilian::moveDelay.count()};
@@ -58,7 +62,7 @@ namespace core {
 
     bool Game::TryMove(const GridPos target) {
         return state == GameState::Playing
-               && player->TryMoveTo(dungeon.grid, target, ObstacleTiles(), IsInCombat());
+               && player->TryMoveTo(dungeon.grid, target, PlayerObstacles(), IsInCombat());
     }
 
     bool Game::TryAttack(const std::size_t attackIndex, const GridPos target) {
@@ -117,6 +121,18 @@ namespace core {
         return state;
     }
 
+    int Game::GetLevel() const noexcept {
+        return level;
+    }
+
+    bool Game::IsExitOpen() const noexcept {
+        return enemies.empty() && !boss;
+    }
+
+    bool Game::IsOnOpenExit() const noexcept {
+        return IsExitOpen() && player->GetPosition() == dungeon.stairs;
+    }
+
     const GameStats& Game::GetStats() const noexcept {
         return stats;
     }
@@ -132,7 +148,7 @@ namespace core {
     }
 
     std::vector<GridPos> Game::PlayerReachableTiles() const {
-        return player->MoveTiles(dungeon.grid, ObstacleTiles());
+        return player->MoveTiles(dungeon.grid, PlayerObstacles());
     }
 
     std::vector<GridPos> Game::StrikeArea(const Hostile& hostile) const {
@@ -213,6 +229,14 @@ namespace core {
         }
         for (const auto& civilian : civilians) {
             tiles.push_back(civilian.GetPosition());
+        }
+        return tiles;
+    }
+
+    std::vector<GridPos> Game::PlayerObstacles() const {
+        auto tiles = ObstacleTiles();
+        if (!IsExitOpen()) {
+            tiles.push_back(dungeon.stairs);
         }
         return tiles;
     }
@@ -393,7 +417,7 @@ namespace core {
         });
         if (boss && !boss->IsAlive()) {
             boss.reset();
-            stats.bossDefeated = true;
+            ++stats.bossesDefeated;
         }
     }
 
