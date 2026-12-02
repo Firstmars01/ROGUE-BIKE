@@ -29,6 +29,18 @@ export namespace core {
     // Indique si tiles contient pos
     bool Contains(const std::vector<GridPos>& tiles, const GridPos pos);
 
+    // Ajoute à tiles chaque case de added qui n'y est pas encore
+    void AppendUnique(std::vector<GridPos>& tiles, const std::vector<GridPos>& added);
+
+    // Renvoie l'index 1D (y * width + x) de pos dans une carte width x height, ou std::nullopt hors de la carte.
+    // Seul calcul d'index du projet : grille, parcours en largeur et tables du rendu l'utilisent.
+    constexpr std::optional<std::size_t> CellIndex(const int width, const int height, const GridPos pos) noexcept {
+        if (pos.x < 0 || pos.y < 0 || pos.x >= width || pos.y >= height) {
+            return std::nullopt;
+        }
+        return static_cast<std::size_t>(pos.y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(pos.x);
+    }
+
     // Nature d'une case
     enum class TileType {
         Empty,  // Hors du donjon
@@ -52,6 +64,9 @@ export namespace core {
         // Indique si pos est dans la grille
         bool IsInBounds(const GridPos pos) const noexcept;
 
+        // Renvoie l'index 1D de pos (voir CellIndex), ou std::nullopt hors de la grille
+        std::optional<std::size_t> IndexOf(const GridPos pos) const noexcept;
+
         // Renvoie la tuile en pos, ou std::nullopt hors de la grille
         std::optional<TileType> GetTile(const GridPos pos) const;
 
@@ -67,9 +82,6 @@ export namespace core {
     private:
         // Renvoie value si elle est > 0, sinon lève GameException
         static int ValidateDimension(const int value);
-
-        // Index 1D de pos (précondition : pos dans la grille)
-        std::size_t ToIndex(const GridPos pos) const noexcept;
 
         int width{};
         int height{};

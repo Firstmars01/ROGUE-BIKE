@@ -14,14 +14,19 @@ namespace ui {
         constexpr int textShadowOffset{3};
 
         constexpr int widgetFontSize{26};
-        constexpr Color widgetColor{40, 20, 24, 235};
-        constexpr Color hoveredWidgetColor{110, 30, 34, 245};
-        constexpr Color widgetBorderColor{230, 190, 190, 255};
-        constexpr Color hoveredWidgetBorderColor{250, 200, 60, 255};
+        constexpr Rgba widgetColor{40, 20, 24, 235};
+        constexpr Rgba hoveredWidgetColor{110, 30, 34, 245};
+        constexpr Rgba widgetBorderColor{230, 190, 190, 255};
+        constexpr Rgba hoveredWidgetBorderColor{250, 200, 60, 255};
 
         // Convertit une couleur du module en couleur raylib
         Color ToColor(const Rgba color) {
             return Color{color.r, color.g, color.b, color.a};
+        }
+
+        // Convertit un rectangle du module en rectangle raylib
+        Rectangle ToRectangle(const ButtonBox& box) {
+            return Rectangle{box.topLeft.x, box.topLeft.y, box.width, box.height};
         }
 
         // Dessine text en (x, y) avec une ombre noire décalée
@@ -66,20 +71,29 @@ namespace ui {
         DrawShadowed(value, left, top, fontSize, ToColor(color));
     }
 
+    void DrawBox(const ButtonBox& box, const Rgba color) {
+        DrawRectangleRec(ToRectangle(box), ToColor(color));
+    }
+
+    void DrawFrame(const ButtonBox& box, const float thickness, const Rgba color) {
+        DrawRectangleLinesEx(ToRectangle(box), thickness, ToColor(color));
+    }
+
     void DrawPanel(const ButtonBox& box, const bool selected, const bool hovered) {
-        const auto rect = Rectangle{box.topLeft.x, box.topLeft.y, box.width, box.height};
-        DrawRectangleRec(rect, hovered ? hoveredWidgetColor : widgetColor);
-        DrawRectangleLinesEx(rect, selected ? 4.0f : 1.0f, selected ? hoveredWidgetBorderColor : widgetBorderColor);
+        // Fond selon le survol, bordure selon la sélection
+        DrawBox(box, hovered ? hoveredWidgetColor : widgetColor);
+        DrawFrame(box, selected ? 4.0f : 1.0f, selected ? hoveredWidgetBorderColor : widgetBorderColor);
     }
 
     void DrawButton(const ButtonBox& box, const std::string_view label, const bool highlighted) {
-        const auto rect = Rectangle{box.topLeft.x, box.topLeft.y, box.width, box.height};
-        DrawRectangleRec(rect, highlighted ? hoveredWidgetColor : widgetColor);
-        DrawRectangleLinesEx(rect, highlighted ? 3.0f : 1.0f, highlighted ? hoveredWidgetBorderColor : widgetBorderColor);
+        // Fond et bordure selon le survol, puis libellé centré
+        DrawBox(box, highlighted ? hoveredWidgetColor : widgetColor);
+        DrawFrame(box, highlighted ? 3.0f : 1.0f, highlighted ? hoveredWidgetBorderColor : widgetBorderColor);
         const auto text = std::string{label};
         const auto textWidth = static_cast<float>(MeasureText(text.c_str(), widgetFontSize));
-        DrawText(text.c_str(), static_cast<int>(rect.x + (rect.width - textWidth) / 2.0f),
-                 static_cast<int>(rect.y + (rect.height - static_cast<float>(widgetFontSize)) / 2.0f), widgetFontSize, RAYWHITE);
+        DrawText(text.c_str(), static_cast<int>(box.topLeft.x + (box.width - textWidth) / 2.0f),
+                 static_cast<int>(box.topLeft.y + (box.height - static_cast<float>(widgetFontSize)) / 2.0f),
+                 widgetFontSize, RAYWHITE);
     }
 
 }

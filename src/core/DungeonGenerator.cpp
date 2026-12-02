@@ -46,6 +46,16 @@ namespace core {
         return pos.x >= x && pos.x < x + width && pos.y >= y && pos.y < y + height;
     }
 
+    std::vector<GridPos> Room::Tiles() const {
+        auto tiles = std::vector<GridPos>{};
+        for (auto row = y; row < y + height; ++row) {
+            for (auto column = x; column < x + width; ++column) {
+                tiles.push_back(GridPos{column, row});
+            }
+        }
+        return tiles;
+    }
+
     namespace {
         // Indique si pos appartient à l'une des salles (utilisé seulement par la génération)
         bool IsInAnyRoom(const std::vector<Room>& rooms, const GridPos pos) {
@@ -122,14 +132,11 @@ namespace core {
         return minCount + (area - minArea) * (maxCount - minCount) / (maxArea - minArea);
     }
 
-    std::vector<GridPos> DungeonGenerator::RoomTiles(const Room& room) {
-        auto tiles = std::vector<GridPos>{};
-        for (auto y = room.GetY(); y < room.GetY() + room.GetHeight(); ++y) {
-            for (auto x = room.GetX(); x < room.GetX() + room.GetWidth(); ++x) {
-                tiles.push_back(GridPos{x, y});
-            }
-        }
-        return tiles;
+    std::vector<GridPos> DungeonGenerator::PickRandomTiles(std::vector<GridPos> candidates, const int count) {
+        std::ranges::shuffle(candidates, random);
+        const auto kept = std::min(static_cast<std::size_t>(std::max(count, 0)), candidates.size());
+        candidates.resize(kept);
+        return candidates;
     }
 
     std::vector<EnemySpawn> DungeonGenerator::PlaceEnemies(const std::vector<Room>& rooms) {
@@ -137,11 +144,8 @@ namespace core {
         // Ni la salle de départ (première) ni la salle du boss (dernière)
         for (auto index = std::size_t{1}; index + 1 < rooms.size(); ++index) {
             const auto& room = rooms[index];
-            // Toutes les cases de la salle, mélangées, puis on garde les premières
-            auto candidates = RoomTiles(room);
-            std::ranges::shuffle(candidates, random);
-            const auto count = std::min(static_cast<std::size_t>(EnemyCountFor(room)), candidates.size());
-            positions.insert(positions.end(), candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(count));
+            const auto picked = PickRandomTiles(room.Tiles(), EnemyCountFor(room));
+            positions.insert(positions.end(), picked.begin(), picked.end());
         }
         // Types tirés après toutes les positions : les positions ne dépendent pas de ce tirage
         auto spawns = std::vector<EnemySpawn>{};
@@ -156,14 +160,13 @@ namespace core {
         auto positions = std::vector<GridPos>{};
         for (auto index = std::size_t{1}; index + 1 < rooms.size(); ++index) {
             const auto& room = rooms[index];
-            // Cases de la salle sans ennemi, mélangées, puis on garde les premières
-            auto candidates = RoomTiles(room);
+            // Cases de la salle sans ennemi, puis tirage
+            auto candidates = room.Tiles();
             std::erase_if(candidates, [&enemies](const GridPos tile) {
                 return std::ranges::any_of(enemies, [tile](const EnemySpawn& enemy) { return enemy.position == tile; });
             });
-            std::ranges::shuffle(candidates, random);
-            const auto count = std::min(static_cast<std::size_t>(CivilianCountFor(room)), candidates.size());
-            positions.insert(positions.end(), candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(count));
+            const auto picked = PickRandomTiles(std::move(candidates), CivilianCountFor(room));
+            positions.insert(positions.end(), picked.begin(), picked.end());
         }
         return positions;
     }
@@ -204,10 +207,8 @@ namespace core {
     }
 
     void DungeonGenerator::CarveRoom(Grid& grid, const Room& room) {
-        for (auto y = room.GetY(); y < room.GetY() + room.GetHeight(); ++y) {
-            for (auto x = room.GetX(); x < room.GetX() + room.GetWidth(); ++x) {
-                grid.SetTile(GridPos{x, y}, TileType::Floor);
-            }
+        for (const auto& tile : room.Tiles()) {
+            grid.SetTile(tile, TileType::Floor);
         }
     }
 

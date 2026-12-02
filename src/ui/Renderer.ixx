@@ -1,34 +1,18 @@
 // Module ui.renderer (interface) : dessin isométrique de l'étage et du joueur avec des sprites pixel art.
-// raylib reste cachée dans Renderer.cpp (idiome pimpl). Implémentation : Renderer.cpp
+// raylib reste cachée dans Renderer.cpp (idiome pimpl) ; la scène et ses tables sont dans ui.scene.
+// Implémentation : Renderer.cpp
 module;
 import std;
 
 export module ui.renderer;
 
 import core.grid;
-import core.dungeonGenerator;
-import core.entities;
 import core.characters;
 import ui.isoMath;
 import ui.effects;
+import ui.scene;
 
 export namespace ui {
-
-    // Ce qu'il faut dessiner pour une image (références vers les données de l'application)
-    struct SceneView {
-        const core::Dungeon& dungeon;
-        const core::Player& player;
-        core::CharacterKind character;                      // Personnage du joueur (choisit son sprite)
-        const std::vector<std::unique_ptr<core::Enemy>>& enemies;
-        const std::vector<core::Civilian>& civilians;
-        const std::optional<core::Boss>& boss;              // Vide si le boss est mort
-        const std::vector<core::GridPos>& reachableTiles;   // Zone de déplacement du joueur (bleu)
-        const std::vector<core::GridPos>& attackTargets;    // Cases visables avec l'attaque choisie (orange)
-        const std::vector<core::GridPos>& attackArea;       // Zone touchée par l'attaque visée (rouge vif)
-        const std::vector<core::GridPos>& dangerTiles;      // Frappes imminentes des adversaires (rouge)
-        std::optional<core::GridPos> hoveredTile;           // Case praticable sous la souris
-        const Effects& effects;                             // Effets des attaques en cours
-    };
 
     // Dessine un étage centré dans la fenêtre
     class Renderer {

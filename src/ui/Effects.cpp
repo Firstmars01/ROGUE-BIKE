@@ -39,6 +39,110 @@ namespace ui {
         constexpr float flameLift{8.0f};
         // Hauteur de départ des chiffres de dégâts au-dessus de la case
         constexpr float damageTextHeight{30.0f};
+
+        // Objet lancé par une attaque : son sprite et la durée de son vol
+        struct Throw {
+            EffectSprite sprite{};
+            core::Seconds flight{};
+        };
+
+        // Renvoie l'objet lancé par l'attaque id, ou std::nullopt (seule liste des attaques à projectile)
+        std::optional<Throw> ThrowOf(const core::AttackId id) noexcept {
+            switch (id) {
+                case core::AttackId::Molotov:
+                    return Throw{EffectSprite::Bottle, Effects::throwFlight};
+                case core::AttackId::FuelCan:
+                    return Throw{EffectSprite::Can, Effects::throwFlight};
+                case core::AttackId::ParcelThrow:
+                    return Throw{EffectSprite::Parcel, Effects::throwFlight};
+                case core::AttackId::BottleThrow:
+                    return Throw{EffectSprite::GlassBottle, Effects::throwFlight};
+                case core::AttackId::Firecracker:
+                    return Throw{EffectSprite::Firecracker, Effects::quickThrowFlight};
+                case core::AttackId::MudSpray:
+                    return Throw{EffectSprite::MudBall, Effects::quickThrowFlight};
+                default:
+                    return std::nullopt;
+            }
+        }
+
+        // Nature d'un morceau d'effet posé sur une case touchée
+        enum class PartKind {
+            Still,   // Sprite immobile
+            Burst,   // Gerbe de particules
+            Flames   // Flammes avec braises et fumée (durée : immobilisation du lanceur)
+        };
+
+        // Morceau d'effet posé sur chaque case touchée par une attaque
+        struct EffectPart {
+            PartKind kind{};
+            EffectSprite sprite{};
+            core::Seconds duration{};
+            int count{0};          // Gerbe : nombre de particules
+            float speed{0.0f};     // Gerbe : vitesse maximale (pixels par seconde)
+            float gravity{0.0f};   // Gerbe : accélération vers le bas (pixels par seconde²)
+        };
+
+        // Renvoie un sprite immobile pendant duration
+        constexpr EffectPart Still(const EffectSprite sprite, const core::Seconds duration) noexcept {
+            return EffectPart{PartKind::Still, sprite, duration};
+        }
+
+        // Renvoie une gerbe de count particules (voir Effects::AddBurst)
+        constexpr EffectPart Burst(const EffectSprite sprite, const int count, const float speed, const float gravity,
+                                   const core::Seconds duration) noexcept {
+            return EffectPart{PartKind::Burst, sprite, duration, count, speed, gravity};
+        }
+
+        // Renvoie les morceaux d'effet de l'attaque id sur chaque case touchée, dans l'ordre de création
+        std::vector<EffectPart> PartsOf(const core::AttackId id) {
+            switch (id) {
+                // Coups au corps à corps : impact, plus ou moins d'étincelles ou de poussière selon la force
+                case core::AttackId::HelmetStrike:
+                    return {Still(EffectSprite::Impact, impactDuration), Burst(EffectSprite::Spark, 6, 70.0f, 150.0f, sparkDuration)};
+                case core::AttackId::BootKick:
+                case core::AttackId::ParcelThrow:
+                    return {Still(EffectSprite::Impact, impactDuration), Burst(EffectSprite::Dust, 2, 25.0f, 0.0f, dustDuration)};
+                case core::AttackId::HandlebarHit:
+                    return {Still(EffectSprite::Impact, impactDuration), Burst(EffectSprite::Spark, 4, 60.0f, 150.0f, sparkDuration)};
+                case core::AttackId::BrassKnuckles:
+                    return {Still(EffectSprite::Impact, impactDuration), Burst(EffectSprite::Spark, 8, 80.0f, 150.0f, sparkDuration)};
+                case core::AttackId::Wrench:
+                    return {Still(EffectSprite::Impact, impactDuration), Burst(EffectSprite::Spark, 10, 90.0f, 150.0f, sparkDuration)};
+                case core::AttackId::PackageSwing:
+                    return {Still(EffectSprite::Swoosh, swooshDuration), Burst(EffectSprite::Dust, 2, 25.0f, 0.0f, dustDuration)};
+                case core::AttackId::KnifeStab:
+                    return {Still(EffectSprite::Slash, slashDuration)};
+                // Zones autour de l'attaquant
+                case core::AttackId::HornBlast:
+                    return {Still(EffectSprite::Ring, ringDuration)};
+                case core::AttackId::Skid:
+                    return {Burst(EffectSprite::Dust, 4, 40.0f, 0.0f, dustDuration), Burst(EffectSprite::Smoke, 1, 15.0f, 0.0f, smokeDuration)};
+                case core::AttackId::ChainWhip:
+                    return {Still(EffectSprite::Chain, chainDuration), Burst(EffectSprite::Spark, 2, 50.0f, 150.0f, sparkDuration)};
+                case core::AttackId::BatSwing:
+                    return {Still(EffectSprite::Smash, smashDuration), Burst(EffectSprite::Dust, 2, 25.0f, 0.0f, dustDuration)};
+                case core::AttackId::Landing:
+                    return {Still(EffectSprite::Smash, smashDuration), Burst(EffectSprite::Dust, 3, 30.0f, 0.0f, dustDuration)};
+                case core::AttackId::SpikedBat:
+                    return {Still(EffectSprite::Smash, smashDuration), Still(EffectSprite::Slash, slashDuration)};
+                case core::AttackId::Shockwave:
+                    return {Still(EffectSprite::Shock, shockDuration), Burst(EffectSprite::Dust, 1, 30.0f, 0.0f, dustDuration)};
+                case core::AttackId::EngineRoar:
+                    return {Still(EffectSprite::Exhaust, exhaustDuration), Burst(EffectSprite::Smoke, 1, 15.0f, 0.0f, smokeDuration)};
+                // Objets lancés : effet à l'arrivée
+                case core::AttackId::Firecracker:
+                    return {Still(EffectSprite::Blast, blastDuration), Burst(EffectSprite::Spark, 5, 80.0f, 150.0f, sparkDuration)};
+                case core::AttackId::MudSpray:
+                    return {Still(EffectSprite::Mud, mudDuration), Burst(EffectSprite::Dust, 2, 30.0f, 120.0f, dustDuration)};
+                case core::AttackId::BottleThrow:
+                    return {Burst(EffectSprite::Glass, 6, 70.0f, 160.0f, glassDuration)};
+                case core::AttackId::Molotov:
+                case core::AttackId::FuelCan:
+                    return {EffectPart{PartKind::Flames}};
+            }
+            return {};
+        }
     }
 
     Effects::Effects(const ScreenPos origin, const std::uint32_t seed) : origin{origin}, random{seed} {}
@@ -86,16 +190,13 @@ namespace ui {
     }
 
     core::Seconds Effects::ImpactDelay(const core::StrikeEvent& event, const core::GridPos tile) noexcept {
+        // Objet lancé : il arrive au bout de son vol
+        if (const auto thrown = ThrowOf(event.attack.id)) {
+            return thrown->flight;
+        }
+        // Onde : elle avance d'une case à chaque pas
         const auto distance = static_cast<float>(core::ChebyshevDistance(event.origin, tile));
         switch (event.attack.id) {
-            case core::AttackId::Molotov:
-            case core::AttackId::FuelCan:
-            case core::AttackId::ParcelThrow:
-            case core::AttackId::BottleThrow:
-                return throwFlight;
-            case core::AttackId::Firecracker:
-            case core::AttackId::MudSpray:
-                return quickThrowFlight;
             case core::AttackId::HornBlast:
             case core::AttackId::Shockwave:
             case core::AttackId::EngineRoar:
@@ -113,22 +214,8 @@ namespace ui {
     }
 
     std::optional<EffectSprite> Effects::ProjectileOf(const core::AttackId id) noexcept {
-        switch (id) {
-            case core::AttackId::Molotov:
-                return EffectSprite::Bottle;
-            case core::AttackId::FuelCan:
-                return EffectSprite::Can;
-            case core::AttackId::ParcelThrow:
-                return EffectSprite::Parcel;
-            case core::AttackId::BottleThrow:
-                return EffectSprite::GlassBottle;
-            case core::AttackId::Firecracker:
-                return EffectSprite::Firecracker;
-            case core::AttackId::MudSpray:
-                return EffectSprite::MudBall;
-            default:
-                return std::nullopt;
-        }
+        const auto thrown = ThrowOf(id);
+        return thrown ? std::optional{thrown->sprite} : std::nullopt;
     }
 
     void Effects::AddAttackEffects(const core::StrikeEvent& event) {
@@ -142,86 +229,20 @@ namespace ui {
 
     void Effects::AddTileEffect(const core::StrikeEvent& event, const core::GridPos tile, const core::Seconds delay) {
         const auto center = TileCenter(tile);
-        switch (event.attack.id) {
-            // Coups au corps à corps : impact, plus ou moins d'étincelles ou de poussière selon la force
-            case core::AttackId::HelmetStrike:
-                AddStill(EffectSprite::Impact, center, delay, impactDuration);
-                AddBurst(EffectSprite::Spark, center, 6, 70.0f, 150.0f, delay, sparkDuration);
-                break;
-            case core::AttackId::BootKick:
-            case core::AttackId::ParcelThrow:
-                AddStill(EffectSprite::Impact, center, delay, impactDuration);
-                AddBurst(EffectSprite::Dust, center, 2, 25.0f, 0.0f, delay, dustDuration);
-                break;
-            case core::AttackId::HandlebarHit:
-                AddStill(EffectSprite::Impact, center, delay, impactDuration);
-                AddBurst(EffectSprite::Spark, center, 4, 60.0f, 150.0f, delay, sparkDuration);
-                break;
-            case core::AttackId::BrassKnuckles:
-                AddStill(EffectSprite::Impact, center, delay, impactDuration);
-                AddBurst(EffectSprite::Spark, center, 8, 80.0f, 150.0f, delay, sparkDuration);
-                break;
-            case core::AttackId::Wrench:
-                AddStill(EffectSprite::Impact, center, delay, impactDuration);
-                AddBurst(EffectSprite::Spark, center, 10, 90.0f, 150.0f, delay, sparkDuration);
-                break;
-            case core::AttackId::PackageSwing:
-                AddStill(EffectSprite::Swoosh, center, delay, swooshDuration);
-                AddBurst(EffectSprite::Dust, center, 2, 25.0f, 0.0f, delay, dustDuration);
-                break;
-            case core::AttackId::KnifeStab:
-                AddStill(EffectSprite::Slash, center, delay, slashDuration);
-                break;
-            // Zones autour de l'attaquant
-            case core::AttackId::HornBlast:
-                AddStill(EffectSprite::Ring, center, delay, ringDuration);
-                break;
-            case core::AttackId::Skid:
-                AddBurst(EffectSprite::Dust, center, 4, 40.0f, 0.0f, delay, dustDuration);
-                AddBurst(EffectSprite::Smoke, center, 1, 15.0f, 0.0f, delay, smokeDuration);
-                break;
-            case core::AttackId::ChainWhip:
-                AddStill(EffectSprite::Chain, center, delay, chainDuration);
-                AddBurst(EffectSprite::Spark, center, 2, 50.0f, 150.0f, delay, sparkDuration);
-                break;
-            case core::AttackId::BatSwing:
-                AddStill(EffectSprite::Smash, center, delay, smashDuration);
-                AddBurst(EffectSprite::Dust, center, 2, 25.0f, 0.0f, delay, dustDuration);
-                break;
-            case core::AttackId::Landing:
-                AddStill(EffectSprite::Smash, center, delay, smashDuration);
-                AddBurst(EffectSprite::Dust, center, 3, 30.0f, 0.0f, delay, dustDuration);
-                break;
-            case core::AttackId::SpikedBat:
-                AddStill(EffectSprite::Smash, center, delay, smashDuration);
-                AddStill(EffectSprite::Slash, center, delay, slashDuration);
-                break;
-            case core::AttackId::Shockwave:
-                AddStill(EffectSprite::Shock, center, delay, shockDuration);
-                AddBurst(EffectSprite::Dust, center, 1, 30.0f, 0.0f, delay, dustDuration);
-                break;
-            case core::AttackId::EngineRoar:
-                AddStill(EffectSprite::Exhaust, center, delay, exhaustDuration);
-                AddBurst(EffectSprite::Smoke, center, 1, 15.0f, 0.0f, delay, smokeDuration);
-                break;
-            // Objets lancés : effet à l'arrivée
-            case core::AttackId::Firecracker:
-                AddStill(EffectSprite::Blast, center, delay, blastDuration);
-                AddBurst(EffectSprite::Spark, center, 5, 80.0f, 150.0f, delay, sparkDuration);
-                break;
-            case core::AttackId::MudSpray:
-                AddStill(EffectSprite::Mud, center, delay, mudDuration);
-                AddBurst(EffectSprite::Dust, center, 2, 30.0f, 120.0f, delay, dustDuration);
-                break;
-            case core::AttackId::BottleThrow:
-                AddBurst(EffectSprite::Glass, center, 6, 70.0f, 160.0f, delay, glassDuration);
-                break;
-            case core::AttackId::Molotov:
-            case core::AttackId::FuelCan: {
-                // Flammes pendant l'immobilisation du lanceur
-                const auto burn = event.attack.lockDuration > core::Seconds{0.0f} ? event.attack.lockDuration : defaultFlameDuration;
-                AddFlames(center, delay, burn);
-                break;
+        for (const auto& part : PartsOf(event.attack.id)) {
+            switch (part.kind) {
+                case PartKind::Still:
+                    AddStill(part.sprite, center, delay, part.duration);
+                    break;
+                case PartKind::Burst:
+                    AddBurst(part.sprite, center, part.count, part.speed, part.gravity, delay, part.duration);
+                    break;
+                case PartKind::Flames: {
+                    // Flammes pendant l'immobilisation du lanceur
+                    const auto lock = event.attack.lockDuration;
+                    AddFlames(center, delay, lock > core::Seconds{0.0f} ? lock : defaultFlameDuration);
+                    break;
+                }
             }
         }
     }

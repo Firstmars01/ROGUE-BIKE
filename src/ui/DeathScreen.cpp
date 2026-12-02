@@ -19,8 +19,7 @@ namespace ui {
         constexpr int statLineHeight{50};
 
         // Boutons : centrés sous les statistiques, avec la touche qui fait le même choix (ordre de DeathChoice)
-        constexpr std::array<std::string_view, 4> choiceLabels{"[Entree] Rejouer", "[R] Nouveau quartier", "[M] Menu",
-                                                               "Quitter"};
+        constexpr std::array<std::string_view, 3> choiceLabels{"[Entree] Rejouer", "[M] Menu", "Quitter"};
         constexpr float choiceWidth{340.0f};
         constexpr float choiceHeight{70.0f};
         constexpr float choiceGap{30.0f};
@@ -60,15 +59,11 @@ namespace ui {
             DrawCenteredText(line, top, statFontSize, statColor);
             top += statLineHeight;
         }
-        const auto boxes = ChoiceBoxes();
-        for (auto index = std::size_t{0}; index < boxes.size(); ++index) {
-            DrawButton(boxes[index], choiceLabels[index], hovered && static_cast<std::size_t>(*hovered) == index);
-        }
+        DrawChoiceButtons(ChoiceBoxes(), choiceLabels, hovered);
     }
 
     std::optional<DeathChoice> DeathButtonAt(const ScreenPos screen) {
-        const auto index = ButtonIndexAt(ChoiceBoxes(), screen);
-        return index ? std::optional{static_cast<DeathChoice>(*index)} : std::nullopt;
+        return ChoiceAt<DeathChoice>(ChoiceBoxes(), screen);
     }
 
 }

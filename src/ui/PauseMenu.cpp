@@ -30,15 +30,11 @@ namespace ui {
     void DrawPauseMenu(const std::optional<PauseChoice> hovered) {
         DrawVeil(pauseVeilColor);
         DrawCenteredText("PAUSE", pauseTitleTop, pauseTitleFontSize, pauseTitleColor);
-        const auto boxes = PauseBoxes();
-        for (auto index = std::size_t{0}; index < boxes.size(); ++index) {
-            DrawButton(boxes[index], pauseLabels[index], hovered && static_cast<std::size_t>(*hovered) == index);
-        }
+        DrawChoiceButtons(PauseBoxes(), pauseLabels, hovered);
     }
 
     std::optional<PauseChoice> PauseButtonAt(const ScreenPos screen) {
-        const auto index = ButtonIndexAt(PauseBoxes(), screen);
-        return index ? std::optional{static_cast<PauseChoice>(*index)} : std::nullopt;
+        return ChoiceAt<PauseChoice>(PauseBoxes(), screen);
     }
 
 }

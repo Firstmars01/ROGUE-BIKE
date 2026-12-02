@@ -1,4 +1,4 @@
-// Tests unitaires des modules ui.widgets, ui.startMenu et ui.pauseMenu : placement des boutons et des cartes, clics (sans fenêtre).
+// Tests unitaires des modules ui.widgets, ui.startMenu, ui.pauseMenu et ui.hud : placement des boutons et des cartes, clics (sans fenêtre).
 #include <catch2/catch_all.hpp>
 
 import core.pathfinding;
@@ -6,6 +6,7 @@ import ui.isoMath;
 import ui.widgets;
 import ui.startMenu;
 import ui.pauseMenu;
+import ui.hud;
 
 using namespace ui;
 
@@ -33,6 +34,13 @@ TEST_CASE("ButtonIndexAt renvoie le bouton sous le point", "[widgets]") {
     REQUIRE(ButtonIndexAt(boxes, ScreenPos{900.0f, 25.0f}) == 0);
     REQUIRE(ButtonIndexAt(boxes, ScreenPos{1000.0f, 25.0f}) == 1);
     REQUIRE_FALSE(ButtonIndexAt(boxes, ScreenPos{960.0f, 25.0f}).has_value());
+}
+
+TEST_CASE("ChoiceAt convertit le bouton sous le point en choix", "[widgets]") {
+    const auto boxes = CenteredRow(3, 100.0f, 50.0f, 20.0f, 0.0f);   // x 790..890, 910..1010, 1030..1130
+    REQUIRE(ChoiceAt<PauseChoice>(boxes, ScreenPos{800.0f, 10.0f}) == PauseChoice::Resume);
+    REQUIRE(ChoiceAt<PauseChoice>(boxes, ScreenPos{1100.0f, 10.0f}) == PauseChoice::Quit);
+    REQUIRE_FALSE(ChoiceAt<PauseChoice>(boxes, ScreenPos{900.0f, 10.0f}).has_value());
 }
 
 TEST_CASE("Les boutons Jouer et Quitter sont centres sous les cartes", "[startMenu]") {
@@ -69,4 +77,13 @@ TEST_CASE("Chaque forme de zone a un nom affichable", "[startMenu]") {
     REQUIRE(MoveStyleLabel(core::MoveStyle::StraightLines) == "Lignes droites");
     REQUIRE(MoveStyleLabel(core::MoveStyle::Diagonals) == "Diagonales");
     REQUIRE(MoveStyleLabel(core::MoveStyle::Jump) == "Saut");
+}
+
+TEST_CASE("Le bouton Descendre est centre au-dessus de la barre d'attaques", "[hud]") {
+    // 360 x 70 : x de 780 à 1140, y de 890 à 960 (la barre d'attaques commence à y = 985)
+    REQUIRE(IsDescendButtonAt(ScreenPos{960.0f, 925.0f}));
+    REQUIRE(IsDescendButtonAt(ScreenPos{780.0f, 890.0f}));
+    REQUIRE_FALSE(IsDescendButtonAt(ScreenPos{960.0f, 1000.0f}));   // sur la barre d'attaques
+    REQUIRE_FALSE(IsDescendButtonAt(ScreenPos{1140.0f, 925.0f}));
+    REQUIRE_FALSE(AttackButtonAt(ScreenPos{960.0f, 925.0f}).has_value());
 }

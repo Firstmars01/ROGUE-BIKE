@@ -49,10 +49,35 @@ export namespace ui {
     void DrawTextCenteredOn(const std::string_view text, const float centerX, const int top, const int fontSize,
                             const Rgba color);
 
+    // Remplit box de color
+    void DrawBox(const ButtonBox& box, const Rgba color);
+
+    // Dessine le contour de box, épais de thickness pixels
+    void DrawFrame(const ButtonBox& box, const float thickness, const Rgba color);
+
     // Dessine un panneau (fond et bordure) ; selected : bordure jaune épaisse ; hovered : fond plus clair
     void DrawPanel(const ButtonBox& box, const bool selected, const bool hovered);
 
     // Dessine un bouton avec label centré ; highlighted : bouton survolé (fond plus clair, bordure jaune)
     void DrawButton(const ButtonBox& box, const std::string_view label, const bool highlighted);
+
+    // Dessine un bouton par label (boxes et labels dans le même ordre) ; hovered : choix sous la souris,
+    // mis en évidence. Choice : énumération dont les valeurs suivent l'ordre des boutons.
+    // Modèle : défini dans l'interface.
+    template <typename Choice, std::size_t count>
+    void DrawChoiceButtons(const std::vector<ButtonBox>& boxes, const std::array<std::string_view, count>& labels,
+                           const std::optional<Choice> hovered) {
+        for (auto index = std::size_t{0}; index < boxes.size() && index < count; ++index) {
+            DrawButton(boxes[index], labels[index], hovered && static_cast<std::size_t>(*hovered) == index);
+        }
+    }
+
+    // Renvoie le choix du bouton de boxes sous le point screen, ou std::nullopt (ordre de Choice).
+    // Modèle : défini dans l'interface.
+    template <typename Choice>
+    std::optional<Choice> ChoiceAt(const std::vector<ButtonBox>& boxes, const ScreenPos screen) {
+        const auto index = ButtonIndexAt(boxes, screen);
+        return index ? std::optional{static_cast<Choice>(*index)} : std::nullopt;
+    }
 
 }

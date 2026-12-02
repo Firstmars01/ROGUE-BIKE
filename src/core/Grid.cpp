@@ -1,6 +1,5 @@
 // Module core.grid (implémentation).
 module;
-#include <cassert>
 import std;
 
 module core.grid;
@@ -27,6 +26,14 @@ namespace core {
         return std::ranges::find(tiles, pos) != tiles.end();
     }
 
+    void AppendUnique(std::vector<GridPos>& tiles, const std::vector<GridPos>& added) {
+        for (const auto& tile : added) {
+            if (!Contains(tiles, tile)) {
+                tiles.push_back(tile);
+            }
+        }
+    }
+
     Grid::Grid(const int width, const int height)
         : width{ValidateDimension(width)}, height{ValidateDimension(height)} {
         // assign() et non {} : avec {}, le vector prendrait les valeurs comme éléments
@@ -43,21 +50,28 @@ namespace core {
     }
 
     bool Grid::IsInBounds(const GridPos pos) const noexcept {
-        return pos.x >= 0 && pos.x < width && pos.y >= 0 && pos.y < height;
+        return IndexOf(pos).has_value();
+    }
+
+    std::optional<std::size_t> Grid::IndexOf(const GridPos pos) const noexcept {
+        return CellIndex(width, height, pos);
     }
 
     std::optional<TileType> Grid::GetTile(const GridPos pos) const {
-        if (!IsInBounds(pos)) {
+        // Hors de la grille : pas d'index, donc aucun accès au tableau
+        const auto index = IndexOf(pos);
+        if (!index) {
             return std::nullopt;
         }
-        return tiles[ToIndex(pos)];
+        return tiles[*index];
     }
 
     bool Grid::SetTile(const GridPos pos, const TileType type) {
-        if (!IsInBounds(pos)) {
+        const auto index = IndexOf(pos);
+        if (!index) {
             return false;
         }
-        tiles[ToIndex(pos)] = type;
+        tiles[*index] = type;
         return true;
     }
 
@@ -75,13 +89,6 @@ namespace core {
             throw GameException{"Les dimensions de la grille doivent etre strictement positives"};
         }
         return value;
-    }
-
-    std::size_t Grid::ToIndex(const GridPos pos) const noexcept {
-        // Contrat : les appelants vérifient les bornes avant (actif en Debug)
-        assert(IsInBounds(pos));
-        return static_cast<std::size_t>(pos.y) * static_cast<std::size_t>(width)
-               + static_cast<std::size_t>(pos.x);
     }
 
 }

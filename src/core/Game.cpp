@@ -15,6 +15,16 @@ namespace core {
                 return Contains(area, tile);
             });
         }
+
+        // Renvoie la forme de hostile relative à sa position (1 case, ou 2x2 pour le boss)
+        std::vector<GridPos> FootprintOf(const Hostile& hostile) {
+            const auto origin = hostile.GetPosition();
+            auto footprint = std::vector<GridPos>{};
+            for (const auto& tile : hostile.OccupiedTiles()) {
+                footprint.push_back(GridPos{tile.x - origin.x, tile.y - origin.y});
+            }
+            return footprint;
+        }
     }
 
     Game::Game(const int width, const int height, const CharacterKind character)
@@ -29,7 +39,6 @@ namespace core {
           random{seed},
           stats{carriedStats},
           wanderWorker{std::make_unique<WanderWorker>(this->dungeon.grid, seed)} {
-        stats.levelReached = this->level;
         for (const auto& spawn : this->dungeon.enemySpawns) {
             enemies.push_back(std::make_unique<Enemy>(spawn.position, spawn.kind, this->level));
         }
@@ -47,12 +56,7 @@ namespace core {
         stats.survivalTime += std::max(elapsed, Seconds{0.0f});
         player->Update(elapsed);
         ActivateHostilesInPlayerRoom();
-        for (auto& enemy : enemies) {
-            UpdateHostile(*enemy, elapsed);
-        }
-        if (boss) {
-            UpdateHostile(*boss, elapsed);
-        }
+        ForEachHostile([this, elapsed](Hostile& hostile) { UpdateHostile(hostile, elapsed); });
         UpdateCivilians(elapsed);
         RemoveDead();
         if (!player->IsAlive()) {
@@ -75,7 +79,7 @@ namespace core {
         // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
         const auto& attack = player->GetAttacks()[attackIndex];
         auto event = StrikeEvent{attack, player->GetPosition(), target, area, {}};
-        const auto strike = [this, &area, &attack, &event](Hostile& hostile) {
+        ForEachHostile([this, &area, &attack, &event](Hostile& hostile) {
             if (IsHit(hostile, area)) {
                 // PV réellement retirés (un adversaire presque mort perd moins que les dégâts de l'attaque)
                 const auto healthBefore = hostile.GetHealth();
@@ -84,13 +88,7 @@ namespace core {
                 hostile.Activate();
                 event.hits.push_back(Hit{hostile.GetPosition(), attack.damage, HitTarget::Hostile});
             }
-        };
-        for (auto& enemy : enemies) {
-            strike(*enemy);
-        }
-        if (boss) {
-            strike(*boss);
-        }
+        });
         player->Heal(StrikeCivilians(area, attack.damage, event.hits) * civilianKillHeal);
         strikeEvents.push_back(std::move(event));
         RemoveDead();
@@ -142,9 +140,11 @@ namespace core {
         if (!room) {
             return false;
         }
-        const auto inRoom = [this, room](const Hostile& hostile) { return RoomOf(hostile.GetPosition()) == room; };
-        return std::ranges::any_of(enemies, [&inRoom](const auto& enemy) { return inRoom(*enemy); })
-               || (boss && inRoom(*boss));
+        auto found = false;
+        ForEachHostile([this, room, &found](const Hostile& hostile) {
+            found = found || RoomOf(hostile.GetPosition()) == room;
+        });
+        return found;
     }
 
     std::vector<GridPos> Game::PlayerReachableTiles() const {
@@ -154,11 +154,7 @@ namespace core {
     std::vector<GridPos> Game::StrikeArea(const Hostile& hostile) const {
         auto area = std::vector<GridPos>{};
         for (const auto& tile : hostile.OccupiedTiles()) {
-            for (const auto& affected : AffectedTiles(dungeon.grid, hostile.GetAttackType(), tile)) {
-                if (!Contains(area, affected)) {
-                    area.push_back(affected);
-                }
-            }
+            AppendUnique(area, AffectedTiles(dungeon.grid, hostile.GetAttackType(), tile));
         }
         return area;
     }
@@ -191,21 +187,11 @@ namespace core {
 
     std::vector<GridPos> Game::ImminentStrikeTiles(const Seconds warning) const {
         auto tiles = std::vector<GridPos>{};
-        const auto add = [this, &tiles, warning](const Hostile& hostile) {
+        ForEachHostile([this, &tiles, warning](const Hostile& hostile) {
             if (hostile.IsActive() && hostile.TimeBeforeStrike() <= warning) {
-                for (const auto& tile : StrikeArea(hostile)) {
-                    if (!Contains(tiles, tile)) {
-                        tiles.push_back(tile);
-                    }
-                }
+                AppendUnique(tiles, StrikeArea(hostile));
             }
-        };
-        for (const auto& enemy : enemies) {
-            add(*enemy);
-        }
-        if (boss) {
-            add(*boss);
-        }
+        });
         return tiles;
     }
 
@@ -213,7 +199,25 @@ namespace core {
         return std::exchange(strikeEvents, {});
     }
 
-        std::optional<std::size_t> Game::RoomOf(const GridPos pos) const {
+    void Game::ForEachHostile(const std::function<void(Hostile&)>& action) {
+        for (auto& enemy : enemies) {
+            action(*enemy);
+        }
+        if (boss) {
+            action(*boss);
+        }
+    }
+
+    void Game::ForEachHostile(const std::function<void(const Hostile&)>& action) const {
+        for (const auto& enemy : enemies) {
+            action(*enemy);
+        }
+        if (boss) {
+            action(*boss);
+        }
+    }
+
+    std::optional<std::size_t> Game::RoomOf(const GridPos pos) const {
         for (auto index = std::size_t{0}; index < dungeon.rooms.size(); ++index) {
             if (dungeon.rooms[index].Contains(pos)) {
                 return index;
@@ -246,14 +250,11 @@ namespace core {
         if (!room) {
             return;
         }
-        for (auto& enemy : enemies) {
-            if (RoomOf(enemy->GetPosition()) == room) {
-                enemy->Activate();
+        ForEachHostile([this, room](Hostile& hostile) {
+            if (RoomOf(hostile.GetPosition()) == room) {
+                hostile.Activate();
             }
-        }
-        if (boss && RoomOf(boss->GetPosition()) == room) {
-            boss->Activate();
-        }
+        });
     }
 
     void Game::UpdateHostile(Hostile& hostile, const Seconds elapsed) {
@@ -333,43 +334,26 @@ namespace core {
             return;
         }
         const auto& area = dungeon.rooms[*room];
-
-        // Forme de l'adversaire relative à sa position (1 case, ou 2x2 pour le boss)
-        auto footprint = std::vector<GridPos>{};
-        for (const auto& tile : hostile.OccupiedTiles()) {
-            footprint.push_back(GridPos{tile.x - current.x, tile.y - current.y});
-        }
+        const auto footprint = FootprintOf(hostile);
         const auto taken = TilesTakenByOthers(hostile);
 
-        // Positions possibles, notées par l'écart à la distance préférée au joueur (0 = idéal)
+        // Positions à au plus maxHostileJump cases : on garde celles qui ont la meilleure note
         auto bestScore = std::numeric_limits<int>::max();
         auto best = std::vector<GridPos>{};
-        for (auto y = area.GetY(); y < area.GetY() + area.GetHeight(); ++y) {
-            for (auto x = area.GetX(); x < area.GetX() + area.GetWidth(); ++x) {
-                const auto candidate = GridPos{x, y};
-                if (candidate == current || ChebyshevDistance(candidate, current) > maxHostileJump) {
-                    continue;
-                }
-                auto fits = true;
-                auto distanceToPlayer = std::numeric_limits<int>::max();
-                for (const auto& offset : footprint) {
-                    const auto tile = GridPos{candidate.x + offset.x, candidate.y + offset.y};
-                    // Sol libre de la salle (jamais la sortie, le joueur ou un autre adversaire)
-                    fits = fits && area.Contains(tile) && dungeon.grid.GetTile(tile) == TileType::Floor
-                           && !Contains(taken, tile);
-                    distanceToPlayer = std::min(distanceToPlayer, ChebyshevDistance(tile, player->GetPosition()));
-                }
-                if (!fits) {
-                    continue;
-                }
-                const auto score = std::abs(distanceToPlayer - hostile.GetPreferredDistance());
-                if (score < bestScore) {
-                    bestScore = score;
-                    best.clear();
-                }
-                if (score == bestScore) {
-                    best.push_back(candidate);
-                }
+        for (const auto& candidate : area.Tiles()) {
+            if (candidate == current || ChebyshevDistance(candidate, current) > maxHostileJump) {
+                continue;
+            }
+            const auto score = JumpScore(footprint, candidate, area, taken, hostile.GetPreferredDistance());
+            if (!score) {
+                continue;
+            }
+            if (*score < bestScore) {
+                bestScore = *score;
+                best.clear();
+            }
+            if (*score == bestScore) {
+                best.push_back(candidate);
             }
         }
         if (!best.empty()) {
@@ -378,20 +362,28 @@ namespace core {
         }
     }
 
+    std::optional<int> Game::JumpScore(const std::vector<GridPos>& footprint, const GridPos candidate, const Room& area,
+                                       const std::vector<GridPos>& taken, const int preferredDistance) const {
+        auto distanceToPlayer = std::numeric_limits<int>::max();
+        for (const auto& offset : footprint) {
+            const auto tile = GridPos{candidate.x + offset.x, candidate.y + offset.y};
+            // Sol libre de la salle (jamais la sortie, le joueur ou un autre adversaire)
+            if (!area.Contains(tile) || dungeon.grid.GetTile(tile) != TileType::Floor || Contains(taken, tile)) {
+                return std::nullopt;
+            }
+            distanceToPlayer = std::min(distanceToPlayer, ChebyshevDistance(tile, player->GetPosition()));
+        }
+        return std::abs(distanceToPlayer - preferredDistance);
+    }
+
     std::vector<GridPos> Game::TilesTakenByOthers(const Hostile& self) const {
         auto tiles = std::vector<GridPos>{player->GetPosition()};
-        const auto add = [&tiles, &self](const Hostile& other) {
+        ForEachHostile([&tiles, &self](const Hostile& other) {
             if (&other != &self) {
                 const auto occupied = other.OccupiedTiles();
                 tiles.insert(tiles.end(), occupied.begin(), occupied.end());
             }
-        };
-        for (const auto& enemy : enemies) {
-            add(*enemy);
-        }
-        if (boss) {
-            add(*boss);
-        }
+        });
         for (const auto& civilian : civilians) {
             tiles.push_back(civilian.GetPosition());
         }

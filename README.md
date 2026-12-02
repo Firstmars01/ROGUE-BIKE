@@ -35,7 +35,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── Attacks.ixx / Attacks.cpp                   # core.attacks : Attack, zones d'effet, ligne de vue, Cooldown
 │   │   ├── Pathfinding.ixx / Pathfinding.cpp           # core.pathfinding : zones de déplacement (marche, lignes droites, diagonales, saut)
 │   │   ├── Entities.ixx / Entities.cpp                 # core.entities : Entity -> Player (abstraite), Civilian ; Entity -> Hostile -> Enemy, Boss
-│   │   ├── Characters.ixx / Characters.cpp             # core.characters : les 6 personnages jouables (classes dérivées de Player)
+│   │   ├── Characters.ixx / Characters.cpp             # core.characters : PlayableCharacter et les 6 personnages jouables
 │   │   ├── DungeonGenerator.ixx / DungeonGenerator.cpp # core.dungeonGenerator : Room, Dungeon, génération
 │   │   ├── DungeonPreloader.ixx / DungeonPreloader.cpp # core.dungeonPreloader : thread qui prépare le quartier suivant
 │   │   ├── Wander.ixx / Wander.cpp                     # core.wander : règles des pas des civils (fonctions pures)
@@ -49,6 +49,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── PauseMenu.ixx / PauseMenu.cpp     # ui.pauseMenu : menu de pause (Continuer, Menu, Quitter)
 │   │   ├── DeathScreen.ixx / DeathScreen.cpp # ui.deathScreen : écran de mort (statistiques, boutons)
 │   │   ├── Window.ixx / Window.cpp           # ui.window : fenêtre RAII + canevas virtuel 1920x1080
+│   │   ├── Scene.ixx / Scene.cpp             # ui.scene : SceneView et tables par case d'une image (sans raylib)
 │   │   ├── Renderer.ixx / Renderer.cpp       # ui.renderer : sprites (RAII), ordre du peintre, repères, surcouches
 │   │   ├── Hud.ixx / Hud.cpp                 # ui.hud : barre des attaques (boutons, cooldowns)
 │   │   └── Application.ixx / Application.cpp # ui.application : boucle, entrées, affichage d'une core::Game
@@ -65,6 +66,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
     ├── EffectsTests.cpp
     ├── DeathScreenTests.cpp
     ├── WidgetsTests.cpp
+    ├── SceneTests.cpp
     ├── WanderTests.cpp
     ├── WanderWorkerTests.cpp
     ├── DungeonPreloaderTests.cpp
@@ -131,7 +133,7 @@ python tools/GenerateSprites.py
 
 - Plein écran sans bordure. Le jeu est dessiné sur un canevas fixe de 1920x1080, mis à l'échelle et centré si l'écran a une autre taille ; la souris est convertie de la même façon.
 - Caméra : au lancement (zoom x1), vue fixe de toute la carte ; à partir de x2, la caméra se recentre instantanément sur le joueur. Paliers entiers pour garder le pixel art net. La barre d'attaques et l'aide ne sont pas zoomées.
-- La graine, le zoom courant et l'aide sont affichés en haut à gauche, avec l'état du quartier suivant (« pret » ou « en preparation »).
+- L'étage, le zoom courant et l'aide sont affichés en haut à gauche, avec l'état du quartier suivant (« pret » ou « en preparation »).
 
 ### Entités
 
@@ -157,12 +159,12 @@ python tools/GenerateSprites.py
   - plaque d'égout sur la case de départ, bouche de métro sur la sortie ;
   - quadrillage fin sur toutes les cases praticables.
 - Un immeuble qui cache le joueur, un ennemi, un civil, le boss ou la case visée devient à moitié transparent.
-- Le dessin d'une image prépare d'abord des tables indexées par case (surcouches, rues, cases à ne pas cacher, entité à dessiner) : chaque case est ensuite traitée en temps constant, sans reparcourir les listes d'entités.
-- Le quartier de démo est toujours le même (graine fixe `dungeonSeed` dans `core.config`).
+- Le dessin d'une image prépare d'abord des tables indexées par case (`ui::SceneIndex` : surcouches, rues, cases à ne pas cacher, entité à dessiner) : chaque case est ensuite traitée en temps constant, sans reparcourir les listes d'entités.
+- La graine d'un étage est son numéro (`Game::SeedForLevel`) : l'étage 1 est toujours le même quartier.
 
 ### Personnages (modules `core.entities`, `core.characters` et `core.pathfinding`)
 
-Héritage : `Entity` → `Player` (classe abstraite) → 6 classes `final`. `Player` gère ce qui est commun (100 PV, cooldowns, immobilisation, délai de déplacement en combat, `TryMoveTo`, `MoveTiles`) ; chaque personnage redéfinit `GetName`, `GetSpeed`, `GetAttacks` et `GetMoveStyle`. La partie possède le joueur par un `std::unique_ptr<Player>` créé par `MakePlayer(CharacterKind, case)`, et tout le jeu (zone, attaques, barre d'attaques, cartes du menu) passe par la classe de base.
+Héritage : `Entity` → `Player` (classe abstraite) → `PlayableCharacter<Personnage>` → 6 classes `final`. `Player` gère ce qui est commun (100 PV, cooldowns, immobilisation, délai de déplacement en combat, `TryMoveTo`, `MoveTiles`) ; `PlayableCharacter` redéfinit une seule fois `GetName`, `GetSpeed`, `GetAttacks` et `GetMoveStyle` en lisant la fiche du personnage (constantes `name`, `speed`, `attacks`, `moveStyle` déclarées par chaque classe). La partie possède le joueur par un `std::unique_ptr<Player>` créé par `MakePlayer(CharacterKind, case)`, et tout le jeu (zone, attaques, barre d'attaques, cartes du menu) passe par la classe de base.
 
 Règle d'équilibrage : plus un personnage est rapide, moins il frappe fort, et plus ses cooldowns et son immobilisation sont courts (vérifié par les tests).
 
@@ -259,7 +261,7 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 ### Écran de mort (modules `core.game` et `ui.deathScreen`)
 
 - `core::Game` tient des statistiques (`GameStats`, via `GetStats()`) : ennemis tués, civils tués (par le joueur ou par les adversaires), dégâts réellement infligés aux adversaires et reçus (un ennemi à 10 PV touché par le cocktail ne compte que 10), temps survécu (arrêté à la mort), chef de gang vaincu ou non.
-- 1 s après la mort (pour voir le dernier coup), un voile rouge semi-transparent couvre la carte figée, avec le titre « VOUS ETES MORT », les statistiques et 4 boutons : « Rejouer », « Nouveau quartier », « Menu » (retour au choix du personnage), « Quitter ». Le bouton sous la souris est encadré en jaune.
+- 1 s après la mort (pour voir le dernier coup), un voile rouge semi-transparent couvre la carte figée, avec le titre « VOUS ETES MORT », les statistiques et 3 boutons : « Rejouer » (ou Entrée), « Menu » (ou M, retour au choix du personnage), « Quitter ». Le bouton sous la souris est encadré en jaune.
 - Pendant l'écran de mort, seules ses commandes sont actives (Échap ne fait rien). Une nouvelle partie remet à zéro la partie, les statistiques, les effets, la visée et l'écran.
 
 ### Threads (modules `core.wanderWorker` et `core.dungeonPreloader`)
@@ -278,13 +280,13 @@ raylib ne dessine que depuis le thread principal, et la partie n'est jamais part
 
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
 
 ## Conventions de code
 
 - Classes et fonctions en `CamelCase` (1re majuscule)
 - Modules, espaces de noms, données, paramètres et variables en `camelCase`, sans préfixe
-- Chaque module est séparé en interface `.ixx` (déclarations commentées : rôle, paramètres, retour) et implémentation `.cpp` (`module nom;`, commentaires sur les étapes importantes uniquement) ; seules les constantes et fonctions `constexpr` restent dans l'interface
+- Chaque module est séparé en interface `.ixx` (déclarations commentées : rôle, paramètres, retour) et implémentation `.cpp` (`module nom;`, commentaires sur les étapes importantes uniquement)  ; seules les constantes, les fonctions `constexpr` et les modèles (`template`) restent dans l'interface
 - Pas de code mort ni de code dupliqué
 - `struct` uniquement pour les données sans code (`GridPos`, `Dungeon`, `SceneView`), `class` pour le reste
 - Polymorphisme : classes de base abstraites (`Entity`, `Player`, `Hostile`), classes concrètes `final`, appels à travers la classe de base
@@ -299,16 +301,16 @@ Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du 
 
 - Avertissements traités comme des erreurs (`-Werror`) sur tout le code du projet.
 - Aucune allocation manuelle : gestion mémoire en RAII (`std::unique_ptr`, conteneurs STL).
-- Fenêtre raylib et canevas gérés par `ui::Window` (RAII, non copiable) : créés avant les textures, détruits après elles, canevas libéré avant la fermeture du contexte graphique.
+- Fenêtre raylib et canevas gérés par `ui::Window` (RAII, non copiable) : créés avant les textures, détruits après elles, canevas libéré avant la fermeture du contexte graphique. Si le canevas ne peut pas être créé, la fenêtre est fermée avant que l'erreur remonte.
 - Les erreurs fatales sont attrapées dans `main` et affichées avec un message court, sans détail interne.
 - Accès à la grille avec vérification des bornes (`std::optional`) pour éviter les dépassements mémoire.
 - Threads sûrs : aucune donnée de la partie partagée (copies dans les demandes, grille copiée dans le thread des pas), files protégées par un `std::mutex`, threads arrêtés et attendus à la destruction (`std::jthread`) même avec des demandes en attente. Une réponse du thread des pas est revérifiée avant d'être appliquée (la partie a pu changer entre-temps).
 - Une erreur de génération dans le thread de préparation n'y est pas perdue : l'étage est regénéré par le jeu et l'erreur remonte normalement jusqu'à `main`.
 - Effets visuels bornés : `TakeStrikeEvents()` vide la liste des frappes à chaque lecture, et chaque effet est retiré dès qu'il est terminé (pas d'accumulation en mémoire). Une durée négative est ignorée.
-- Valeurs invalides (dimensions de grille, de carte ou de salle, PV ou attaque ≤ 0, génération impossible) refusées par une exception dédiée `core::GameException`.
+- Valeurs invalides (dimensions de grille, de carte ou de salle, PV ≤ 0, génération impossible) refusées par une exception dédiée `core::GameException`.
 - Les PV ne deviennent jamais négatifs et des dégâts négatifs sont ignorés.
 - Les déplacements sont validés dans `core` (portée, murs, obstacles), jamais seulement dans l'interface.
-- Programmation par contrat : `assert` sur les préconditions internes (actif en Debug).
+- Programmation par contrat : `assert` sur les préconditions internes (actif en Debug) : index des cases dans le parcours en largeur et les tables du rendu, index des attaques choisies, sprites des personnages et des effets, cooldown non nul dans la barre d'attaques.
 - Génération bornée : nombre d'essais de placement et de passes d'amincissement limité (pas de boucle infinie).
 - Dépendances téléchargées depuis leurs dépôts officiels avec une version figée (`GIT_TAG`).
 - Le jeu ne lit aucune donnée externe hormis ses sprites, chargés depuis un chemin fixe relatif à l'exécutable (aucune donnée utilisateur dans le chemin), et ne fait aucun accès réseau.

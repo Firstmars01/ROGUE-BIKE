@@ -38,6 +38,9 @@ export namespace core {
         // Indique si pos est dans la salle
         bool Contains(const GridPos pos) const noexcept;
 
+        // Renvoie les cases de la salle, ligne par ligne (de haut en bas, de gauche à droite)
+        std::vector<GridPos> Tiles() const;
+
     private:
         int x{};
         int y{};
@@ -131,8 +134,8 @@ export namespace core {
         // Renvoie un nombre de minCount (salle 5x5) à maxCount (salle 10x10), proportionnel à la surface de room
         static int CountForArea(const Room& room, const int minCount, const int maxCount) noexcept;
 
-        // Renvoie les cases de room
-        static std::vector<GridPos> RoomTiles(const Room& room);
+        // Mélange candidates puis renvoie les count premières (toutes s'il y en a moins)
+        std::vector<GridPos> PickRandomTiles(std::vector<GridPos> candidates, const int count);
 
         // Choisit au hasard les ennemis : EnemyCountFor(salle) cases distinctes par salle,
         // sauf la première (départ) et la dernière (boss), puis un type au hasard pour chacun

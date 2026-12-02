@@ -20,6 +20,12 @@ static bool IsReachable(const Grid& grid, const GridPos from, const GridPos to) 
     return from == to || std::ranges::find(reachable, to) != reachable.end();
 }
 
+TEST_CASE("Room::Tiles renvoie toutes les cases de la salle, ligne par ligne", "[room]") {
+    const auto tiles = Room{2, 3, 3, 2}.Tiles();
+    REQUIRE(tiles == std::vector<GridPos>{GridPos{2, 3}, GridPos{3, 3}, GridPos{4, 3},
+                                          GridPos{2, 4}, GridPos{3, 4}, GridPos{4, 4}});
+}
+
 TEST_CASE("Room conserve sa position et ses dimensions", "[room]") {
     const auto room = Room{2, 3, 6, 4};
     REQUIRE(room.GetX() == 2);

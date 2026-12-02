@@ -358,7 +358,6 @@ TEST_CASE("Une nouvelle partie a des statistiques a zero", "[stats]") {
     REQUIRE(stats.damageTaken == 0);
     REQUIRE(stats.survivalTime == Seconds{0.0f});
     REQUIRE(stats.bossesDefeated == 0);
-    REQUIRE(stats.levelReached == 1);
 }
 
 TEST_CASE("Les degats infliges comptent les PV reellement retires et les ennemis tues", "[stats]") {
@@ -571,10 +570,10 @@ TEST_CASE("Les adversaires sont plus forts de 10 % par etage", "[levels]") {
 }
 
 TEST_CASE("Les statistiques des etages precedents continuent de s'additionner", "[levels]") {
-    const auto previous = GameStats{3, 150, 60, Seconds{40.0f}, 1, 2, 1};
+    const auto previous = GameStats{3, 150, 60, Seconds{40.0f}, 1, 2};
     auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 2,
                      CharacterKind::Biker, 2, previous};
-    REQUIRE(game.GetStats().levelReached == 2);
+    REQUIRE(game.GetLevel() == 2);
     REQUIRE(game.GetStats().enemiesKilled == 3);
 
     REQUIRE(game.TryAttack(0, GridPos{11, 2}));   // casque : 25 dégâts de plus

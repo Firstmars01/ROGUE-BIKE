@@ -1,11 +1,14 @@
 // Module ui.renderer (implémentation) : sprites en RAII et dessin avec raylib.
 module;
+#include <cassert>
 #include <raylib.h>
 import std;
 
 module ui.renderer;
 
 import core.attacks;
+import core.dungeonGenerator;
+import core.entities;
 import core.game;
 
 namespace ui {
@@ -126,14 +129,18 @@ namespace ui {
               boss{directory / "boss.png"},
               effects{LoadSprites(directory, effectFiles, std::make_index_sequence<effectSpriteCount>{})} {}
 
-        // Renvoie le sprite du personnage kind
+        // Renvoie le sprite du personnage kind (contrat : kind est une valeur de CharacterKind)
         const TileSprite& CharacterAt(const core::CharacterKind kind) const {
-            return characters[static_cast<std::size_t>(kind)];
+            const auto index = static_cast<std::size_t>(kind);
+            assert(index < characters.size());
+            return characters[index];
         }
 
-        // Renvoie le sprite de l'effet sprite
+        // Renvoie le sprite de l'effet sprite (contrat : sprite est une valeur de EffectSprite)
         const TileSprite& EffectAt(const EffectSprite sprite) const {
-            return effects[static_cast<std::size_t>(sprite)];
+            const auto index = static_cast<std::size_t>(sprite);
+            assert(index < effects.size());
+            return effects[index];
         }
 
         // Renvoie la variante d'immeuble de la case pos (toujours la même pour une case)
@@ -196,18 +203,6 @@ namespace ui {
         constexpr Color dangerColor{220, 40, 40, 110};
         constexpr Color attackAreaColor{255, 70, 40, 190};
         constexpr Color hoveredColor{255, 255, 255, 60};
-
-        // Surcouches présentes sur une case
-        struct TileLayers {
-            bool reachable;
-            bool attackTarget;
-            bool danger;
-            bool attackArea;
-            bool hovered;
-        };
-
-        // Un immeuble (32 px) recouvre 2 rangées de cases derrière lui
-        constexpr int buildingRowsCovered{2};
 
         // Immeuble à moitié transparent quand il cache une entité ou la case visée
         constexpr Color seeThroughTint{255, 255, 255, 90};
@@ -306,177 +301,6 @@ namespace ui {
             DrawText(text.c_str(), x + 1, y + 1, fontSize, WithOpacity(BLACK, static_cast<float>(color.a) / 255.0f));
             DrawText(text.c_str(), x, y, fontSize, color);
         }
-
-        // Indique si un immeuble en building recouvre à l'écran la case target : cases (x - i, y - j)
-        // derrière lui avec |i - j| <= 1 et i, j <= buildingRowsCovered
-        bool Covers(const core::GridPos building, const core::GridPos target) {
-            const auto i = building.x - target.x;
-            const auto j = building.y - target.y;
-            return i >= 0 && j >= 0 && i <= buildingRowsCovered && j <= buildingRowsCovered
-                   && i + j > 0 && std::abs(i - j) <= 1;
-        }
-
-        // Indique si un immeuble en building recouvre une case qui vérifie matches
-        template <typename Predicate>
-        bool CoversAny(const core::GridPos building, const Predicate& matches) {
-            for (auto i = 0; i <= buildingRowsCovered; ++i) {
-                for (auto j = 0; j <= buildingRowsCovered; ++j) {
-                    const auto behind = core::GridPos{building.x - i, building.y - j};
-                    if (Covers(building, behind) && matches(behind)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        // Entité dessinée sur une case
-        enum class OccupantKind {
-            Player,
-            Enemy,      // index dans SceneView::enemies
-            Civilian,   // index dans SceneView::civilians
-            Boss        // posé sur sa dernière case (dessiné après ses 4 cases)
-        };
-
-        // Occupant d'une case : type et index dans la liste correspondante
-        struct Occupant {
-            OccupantKind kind;
-            std::size_t index;
-        };
-
-        // Tables d'une image, une valeur par case : surcouches, cases à ne pas cacher, rues, occupants.
-        // Construites une seule fois par image : le dessin ne reparcourt plus les listes pour chaque case.
-        class SceneIndex {
-        public:
-            // Remplit les tables à partir de scene
-            // (parenthèses : constructeur « taille, valeur » des vecteurs, et non une liste d'éléments)
-            explicit SceneIndex(const SceneView& scene)
-                : width{scene.dungeon.grid.GetWidth()},
-                  height{scene.dungeon.grid.GetHeight()},
-                  layers(Size()),
-                  important(Size(), false),
-                  corridor(Size(), false),
-                  occupants(Size()) {
-                MarkLayers(scene);
-                MarkCorridors(scene.dungeon);
-                MarkOccupants(scene);
-            }
-
-            // Renvoie les surcouches de pos (case de la carte)
-            const TileLayers& LayersAt(const core::GridPos pos) const {
-                return layers[*IndexOf(pos)];
-            }
-
-            // Indique si pos ne doit pas être cachée par un immeuble (entité ou case survolée)
-            bool IsImportant(const core::GridPos pos) const {
-                const auto index = IndexOf(pos);
-                return index && important[*index];
-            }
-
-            // Indique si pos est une rue (case praticable hors de toute salle)
-            bool IsCorridor(const core::GridPos pos) const {
-                const auto index = IndexOf(pos);
-                return index && corridor[*index];
-            }
-
-            // Renvoie l'entité à dessiner sur pos, ou std::nullopt
-            std::optional<Occupant> OccupantAt(const core::GridPos pos) const {
-                return occupants[*IndexOf(pos)];
-            }
-
-        private:
-            // Renvoie le nombre de cases
-            std::size_t Size() const {
-                return static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
-            }
-
-            // Renvoie l'index de pos dans les tables, ou std::nullopt hors de la carte
-            std::optional<std::size_t> IndexOf(const core::GridPos pos) const {
-                if (pos.x < 0 || pos.y < 0 || pos.x >= width || pos.y >= height) {
-                    return std::nullopt;
-                }
-                return static_cast<std::size_t>(pos.y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(pos.x);
-            }
-
-            // Active la surcouche member sur chaque case de tiles
-            void Mark(const std::vector<core::GridPos>& tiles, bool TileLayers::* const member) {
-                for (const auto& tile : tiles) {
-                    if (const auto index = IndexOf(tile)) {
-                        layers[*index].*member = true;
-                    }
-                }
-            }
-
-            // Surcouches de la scène et case survolée
-            void MarkLayers(const SceneView& scene) {
-                Mark(scene.reachableTiles, &TileLayers::reachable);
-                Mark(scene.attackTargets, &TileLayers::attackTarget);
-                Mark(scene.dangerTiles, &TileLayers::danger);
-                Mark(scene.attackArea, &TileLayers::attackArea);
-                if (scene.hoveredTile) {
-                    Mark({*scene.hoveredTile}, &TileLayers::hovered);
-                    MarkImportant(*scene.hoveredTile);
-                }
-            }
-
-            // Rues : cases praticables qui ne sont dans aucune salle
-            void MarkCorridors(const core::Dungeon& dungeon) {
-                auto inRoom = std::vector<bool>(Size(), false);
-                for (const auto& room : dungeon.rooms) {
-                    for (auto y = room.GetY(); y < room.GetY() + room.GetHeight(); ++y) {
-                        for (auto x = room.GetX(); x < room.GetX() + room.GetWidth(); ++x) {
-                            if (const auto index = IndexOf(core::GridPos{x, y})) {
-                                inRoom[*index] = true;
-                            }
-                        }
-                    }
-                }
-                for (auto y = 0; y < height; ++y) {
-                    for (auto x = 0; x < width; ++x) {
-                        const auto index = *IndexOf(core::GridPos{x, y});
-                        corridor[index] = !inRoom[index] && dungeon.grid.IsWalkable(core::GridPos{x, y});
-                    }
-                }
-            }
-
-            // Entités : case où les dessiner, et cases qu'aucun immeuble ne doit cacher
-            void MarkOccupants(const SceneView& scene) {
-                Place(scene.player.GetPosition(), Occupant{OccupantKind::Player, 0});
-                for (auto index = std::size_t{0}; index < scene.enemies.size(); ++index) {
-                    Place(scene.enemies[index]->GetPosition(), Occupant{OccupantKind::Enemy, index});
-                }
-                for (auto index = std::size_t{0}; index < scene.civilians.size(); ++index) {
-                    Place(scene.civilians[index].GetPosition(), Occupant{OccupantKind::Civilian, index});
-                }
-                if (scene.boss) {
-                    const auto tiles = scene.boss->OccupiedTiles();
-                    std::ranges::for_each(tiles, [this](const core::GridPos tile) { MarkImportant(tile); });
-                    Place(tiles.back(), Occupant{OccupantKind::Boss, 0});
-                }
-            }
-
-            // Pose occupant sur pos (case importante)
-            void Place(const core::GridPos pos, const Occupant occupant) {
-                if (const auto index = IndexOf(pos)) {
-                    occupants[*index] = occupant;
-                    important[*index] = true;
-                }
-            }
-
-            // Marque pos comme case qu'aucun immeuble ne doit cacher
-            void MarkImportant(const core::GridPos pos) {
-                if (const auto index = IndexOf(pos)) {
-                    important[*index] = true;
-                }
-            }
-
-            int width;
-            int height;
-            std::vector<TileLayers> layers;
-            std::vector<bool> important;
-            std::vector<bool> corridor;
-            std::vector<std::optional<Occupant>> occupants;
-        };
 
         // Dessine occupant sur la case de centre center avec les textures sprites ; origin : centre de la case (0, 0) ;
         // playerScreenX : abscisse du joueur (les autres entités se tournent vers lui)
@@ -595,13 +419,12 @@ namespace ui {
                         sprites->metro.DrawOnTile(center);
                         break;
                     case core::TileType::Wall:
-                        if (CoversAny(pos, [&index](const core::GridPos behind) { return index.IsCorridor(behind); })) {
+                        if (index.HidesCorridor(pos)) {
                             // Trottoir bas devant une rue pour la laisser voir
                             sprites->sidewalk.DrawOnTile(center);
                         } else {
                             // Immeuble, transparent s'il cache une entité ou la case visée
-                            const auto hides = CoversAny(pos, [&index](const core::GridPos behind) { return index.IsImportant(behind); });
-                            sprites->BuildingAt(pos).DrawOnTile(center, hides ? seeThroughTint : WHITE);
+                            sprites->BuildingAt(pos).DrawOnTile(center, index.HidesImportant(pos) ? seeThroughTint : WHITE);
                         }
                         break;
                     case core::TileType::Empty:

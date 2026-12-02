@@ -60,7 +60,13 @@ namespace ui {
         SetTargetFPS(targetFps);
         // Échap ne ferme plus la fenêtre : le jeu s'en sert pour la pause (on quitte par un bouton Quitter)
         SetExitKey(KEY_NULL);
-        canvas = std::make_unique<Canvas>(width, height);
+        // Si le canevas échoue, le destructeur ne sera pas appelé : on ferme la fenêtre avant de relancer l'erreur
+        try {
+            canvas = std::make_unique<Canvas>(width, height);
+        } catch (...) {
+            CloseWindow();
+            throw;
+        }
     }
 
     Window::~Window() {

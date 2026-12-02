@@ -1,5 +1,6 @@
 // Module core.pathfinding (implémentation).
 module;
+#include <cassert>
 import std;
 
 module core.pathfinding;
@@ -43,11 +44,13 @@ namespace core {
 
         // Distance en pas depuis start pour chaque case (-1 = pas encore visitée).
         // Parenthèses et non {} : avec {}, le vector prendrait les valeurs comme éléments
-        const auto width = grid.GetWidth();
-        const auto indexOf = [width](const GridPos pos) {
-            return static_cast<std::size_t>(pos.y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(pos.x);
+        // Contrat : on ne prend l'index que de cases praticables, donc dans la grille
+        const auto indexOf = [&grid](const GridPos pos) {
+            const auto index = grid.IndexOf(pos);
+            assert(index.has_value());
+            return *index;
         };
-        auto distance = std::vector<int>(static_cast<std::size_t>(width) * static_cast<std::size_t>(grid.GetHeight()), -1);
+        auto distance = std::vector<int>(static_cast<std::size_t>(grid.GetWidth()) * static_cast<std::size_t>(grid.GetHeight()), -1);
         auto toVisit = std::queue<GridPos>{};
         distance[indexOf(start)] = 0;
         toVisit.push(start);

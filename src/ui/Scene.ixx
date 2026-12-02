@@ -1,0 +1,132 @@
+// Module ui.scene (interface) : ce qu'il faut dessiner pour une image (SceneView) et ses tables par case
+// (surcouches, rues, entités, cases qu'un immeuble ne doit pas cacher). Logique pure, sans raylib :
+// le dessin est fait par ui.renderer. Implémentation : Scene.cpp
+module;
+import std;
+
+export module ui.scene;
+
+import core.grid;
+import core.dungeonGenerator;
+import core.entities;
+import core.characters;
+import ui.effects;
+
+export namespace ui {
+
+    // Ce qu'il faut dessiner pour une image (références vers les données de l'application)
+    struct SceneView {
+        const core::Dungeon& dungeon;
+        const core::Player& player;
+        core::CharacterKind character;                      // Personnage du joueur (choisit son sprite)
+        const std::vector<std::unique_ptr<core::Enemy>>& enemies;
+        const std::vector<core::Civilian>& civilians;
+        const std::optional<core::Boss>& boss;              // Vide si le boss est mort
+        const std::vector<core::GridPos>& reachableTiles;   // Zone de déplacement du joueur (bleu)
+        const std::vector<core::GridPos>& attackTargets;    // Cases visables avec l'attaque choisie (orange)
+        const std::vector<core::GridPos>& attackArea;       // Zone touchée par l'attaque visée (rouge vif)
+        const std::vector<core::GridPos>& dangerTiles;      // Frappes imminentes des adversaires (rouge)
+        std::optional<core::GridPos> hoveredTile;           // Case praticable sous la souris
+        const Effects& effects;                             // Effets des attaques en cours
+    };
+
+    // Un immeuble (32 px) recouvre 2 rangées de cases derrière lui
+    inline constexpr int buildingRowsCovered{2};
+
+    // Indique si un immeuble en building recouvre à l'écran la case target : cases (x - i, y - j)
+    // derrière lui avec |i - j| <= 1 et i, j <= buildingRowsCovered
+    constexpr bool Covers(const core::GridPos building, const core::GridPos target) noexcept {
+        const auto i = building.x - target.x;
+        const auto j = building.y - target.y;
+        const auto gap = i > j ? i - j : j - i;
+        return i >= 0 && j >= 0 && i <= buildingRowsCovered && j <= buildingRowsCovered && i + j > 0 && gap <= 1;
+    }
+
+    // Surcouches présentes sur une case
+    struct TileLayers {
+        bool reachable{false};
+        bool attackTarget{false};
+        bool danger{false};
+        bool attackArea{false};
+        bool hovered{false};
+    };
+
+    // Entité dessinée sur une case
+    enum class OccupantKind {
+        Player,
+        Enemy,      // index dans SceneView::enemies
+        Civilian,   // index dans SceneView::civilians
+        Boss        // posé sur sa dernière case (dessiné après ses 4 cases)
+    };
+
+    // Occupant d'une case : type et index dans la liste correspondante
+    struct Occupant {
+        OccupantKind kind{OccupantKind::Player};
+        std::size_t index{0};
+    };
+
+    // Tables d'une image, une valeur par case : surcouches, cases à ne pas cacher, rues, occupants.
+    // Construites une seule fois par image : le dessin ne reparcourt plus les listes pour chaque case.
+    class SceneIndex {
+    public:
+        // Remplit les tables à partir de scene
+        explicit SceneIndex(const SceneView& scene);
+
+        // Renvoie les surcouches de pos (précondition : pos dans la carte)
+        const TileLayers& LayersAt(const core::GridPos pos) const;
+
+        // Indique si pos ne doit pas être cachée par un immeuble (entité ou case survolée)
+        bool IsImportant(const core::GridPos pos) const;
+
+        // Indique si pos est une rue (case praticable hors de toute salle)
+        bool IsCorridor(const core::GridPos pos) const;
+
+        // Renvoie l'entité à dessiner sur pos, ou std::nullopt (précondition : pos dans la carte)
+        std::optional<Occupant> OccupantAt(const core::GridPos pos) const;
+
+        // Indique si un immeuble en building recouvre une rue (il est alors dessiné en trottoir bas)
+        bool HidesCorridor(const core::GridPos building) const;
+
+        // Indique si un immeuble en building recouvre une case importante (il est alors transparent)
+        bool HidesImportant(const core::GridPos building) const;
+
+    private:
+        // Renvoie le nombre de cases
+        std::size_t Size() const noexcept;
+
+        // Renvoie l'index de pos dans les tables, ou std::nullopt hors de la carte
+        std::optional<std::size_t> IndexOf(const core::GridPos pos) const noexcept;
+
+        // Renvoie l'index de pos dans les tables (précondition, vérifiée par assert : pos dans la carte)
+        std::size_t IndexInside(const core::GridPos pos) const;
+
+        // Indique si building recouvre une case pour laquelle test renvoie true
+        bool CoversAny(const core::GridPos building, bool (SceneIndex::* const test)(core::GridPos) const) const;
+
+        // Active la surcouche member sur chaque case de tiles
+        void Mark(const std::vector<core::GridPos>& tiles, bool TileLayers::* const member);
+
+        // Surcouches de la scène et case survolée
+        void MarkLayers(const SceneView& scene);
+
+        // Rues : cases praticables qui ne sont dans aucune salle
+        void MarkCorridors(const core::Dungeon& dungeon);
+
+        // Entités : case où les dessiner, et cases qu'aucun immeuble ne doit cacher
+        void MarkOccupants(const SceneView& scene);
+
+        // Pose occupant sur pos (case importante)
+        void Place(const core::GridPos pos, const Occupant occupant);
+
+        // Marque pos comme case qu'aucun immeuble ne doit cacher
+        void MarkImportant(const core::GridPos pos);
+
+        int width{};
+        int height{};
+        std::vector<TileLayers> layers{};
+        std::vector<bool> important{};
+        std::vector<bool> corridor{};
+        std::vector<std::optional<Occupant>> occupants{};
+    };
+
+}

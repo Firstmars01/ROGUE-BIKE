@@ -82,10 +82,7 @@ namespace ui {
             DrawPanel(boxes[index], index == selected, hoveredCard == index);
             DrawCardText(boxes[index], *roster[index]);
         }
-        const auto buttons = StartBoxes();
-        for (auto index = std::size_t{0}; index < buttons.size(); ++index) {
-            DrawButton(buttons[index], startLabels[index], hoveredButton && static_cast<std::size_t>(*hoveredButton) == index);
-        }
+        DrawChoiceButtons(StartBoxes(), startLabels, hoveredButton);
     }
 
     std::optional<std::size_t> CharacterCardAt(const ScreenPos screen) {
@@ -98,8 +95,7 @@ namespace ui {
     }
 
     std::optional<StartChoice> StartButtonAt(const ScreenPos screen) {
-        const auto index = ButtonIndexAt(StartBoxes(), screen);
-        return index ? std::optional{static_cast<StartChoice>(*index)} : std::nullopt;
+        return ChoiceAt<StartChoice>(StartBoxes(), screen);
     }
 
     std::string_view MoveStyleLabel(const core::MoveStyle style) noexcept {

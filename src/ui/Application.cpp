@@ -1,5 +1,6 @@
 // Module ui.application (implémentation).
 module;
+#include <cassert>
 #include <raylib.h>
 import std;
 
@@ -8,6 +9,7 @@ module ui.application;
 import core.config;
 import core.entities;
 import ui.hud;
+import ui.scene;
 
 namespace ui {
 
@@ -24,13 +26,12 @@ namespace ui {
 
     Application::Application()
         : window{core::windowWidth, core::windowHeight, core::windowTitle, core::targetFps},
-          seed{core::Game::SeedForLevel(core::firstLevel)},
           game{core::mapWidth, core::mapHeight, character},
           preloader{core::mapWidth, core::mapHeight},
           renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()},
-          effects{renderer.GetOrigin(), seed},
+          effects{renderer.GetOrigin(), core::Game::SeedForLevel(core::firstLevel)},
           roster{MakeRoster()} {
-        preloader.Prepare(seed + 1);
+        preloader.Prepare(NextLevelSeed());
     }
 
     void Application::Run() {
@@ -61,11 +62,13 @@ namespace ui {
             return;
         }
 
-        // Ce qui est sous la souris : un bouton d'attaque, sinon une case praticable
+        // Ce qui est sous la souris : un bouton (attaque ou Descendre), sinon une case praticable
         const auto mouse = window.MousePosition();
         hoveredButton = AttackButtonAt(mouse);
+        hoveredDescend = game.IsOnOpenExit() && IsDescendButtonAt(mouse);
         const auto cell = renderer.CellAt(mouse, game.GetPlayer().GetPosition());
-        hoveredTile = !hoveredButton && game.GetDungeon().grid.IsWalkable(cell) ? std::optional{cell} : std::nullopt;
+        const auto onButton = hoveredButton || hoveredDescend;
+        hoveredTile = !onButton && game.GetDungeon().grid.IsWalkable(cell) ? std::optional{cell} : std::nullopt;
 
         // Molette : zoom par paliers
         if (const auto wheel = GetMouseWheelMove(); wheel > 0.0f) {
@@ -83,7 +86,9 @@ namespace ui {
             selectedAttack.reset();
         }
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            if (hoveredButton) {
+            if (hoveredDescend) {
+                Descend();
+            } else if (hoveredButton) {
                 ToggleAttack(*hoveredButton);
             } else if (selectedAttack) {
                 // Attaque validée par core::Game ; on repasse en déplacement si elle est lancée
@@ -93,9 +98,6 @@ namespace ui {
             } else if (hoveredTile) {
                 game.TryMove(*hoveredTile);
             }
-        }
-        if (IsKeyPressed(KEY_R)) {
-            StartGame(seed + 1);
         }
     }
 
@@ -109,8 +111,8 @@ namespace ui {
         if (hoveredCard) {
             character = core::allCharacters[*hoveredCard];
         } else if (hoveredStartButton == StartChoice::Play) {
-            // Même quartier, avec le personnage choisi
-            StartGame(seed);
+            // Étage 1, avec le personnage choisi
+            StartRun();
             inStartMenu = false;
         } else if (hoveredStartButton == StartChoice::Quit) {
             quitRequested = true;
@@ -141,8 +143,8 @@ namespace ui {
     }
 
     void Application::ReturnToMenu() {
-        // Partie neuve et figée derrière le menu ; Jouer la relancera avec le personnage choisi
-        StartGame(seed);
+        // Partie neuve (étage 1) et figée derrière le menu ; Jouer la relancera avec le personnage choisi
+        StartRun();
         inStartMenu = true;
     }
 
@@ -152,8 +154,6 @@ namespace ui {
             Apply(*hoveredDeathButton);
         } else if (IsKeyPressed(KEY_ENTER)) {
             Apply(DeathChoice::Replay);
-        } else if (IsKeyPressed(KEY_R)) {
-            Apply(DeathChoice::NewDistrict);
         } else if (IsKeyPressed(KEY_M)) {
             Apply(DeathChoice::Menu);
         }
@@ -162,10 +162,7 @@ namespace ui {
     void Application::Apply(const DeathChoice choice) {
         switch (choice) {
             case DeathChoice::Replay:
-                StartGame(seed);
-                break;
-            case DeathChoice::NewDistrict:
-                StartGame(seed + 1);
+                StartRun();
                 break;
             case DeathChoice::Menu:
                 ReturnToMenu();
@@ -176,16 +173,29 @@ namespace ui {
         }
     }
 
-    void Application::StartGame(const std::uint32_t newSeed) {
-        seed = newSeed;
-        game = core::Game{preloader.Take(seed), seed, character};
-        preloader.Prepare(seed + 1);
+    void Application::StartLevel(const int newLevel, const core::GameStats carriedStats) {
+        const auto seed = core::Game::SeedForLevel(newLevel);
+        game = core::Game{preloader.Take(seed), seed, character, newLevel, carriedStats};
+        preloader.Prepare(NextLevelSeed());
         effects.Clear();
+        hoveredDescend = false;
         selectedAttack.reset();
         hoveredDeathButton.reset();
         hoveredPauseButton.reset();
         paused = false;
         timeSinceDeath = core::Seconds{0.0f};
+    }
+
+    void Application::StartRun() {
+        StartLevel(core::firstLevel, core::GameStats{});
+    }
+
+    void Application::Descend() {
+        StartLevel(game.GetLevel() + 1, game.GetStats());
+    }
+
+    std::uint32_t Application::NextLevelSeed() const noexcept {
+        return core::Game::SeedForLevel(game.GetLevel() + 1);
     }
 
     bool Application::IsDeathScreenShown() const noexcept {
@@ -207,7 +217,9 @@ namespace ui {
         }
     }
 
-        void Application::ToggleAttack(const std::size_t index) {
+    void Application::ToggleAttack(const std::size_t index) {
+        // Contrat : index vient des touches 1-2-3 ou d'un bouton de la barre d'attaques
+        assert(index < core::Player::attackCount);
         selectedAttack = selectedAttack == index ? std::nullopt : std::optional{index};
     }
 
@@ -215,6 +227,8 @@ namespace ui {
         if (!selectedAttack) {
             return std::nullopt;
         }
+        // Contrat : selectedAttack n'est choisie que par ToggleAttack (index vérifié)
+        assert(*selectedAttack < core::Player::attackCount);
         if (game.GetPlayer().GetAttacks()[*selectedAttack].range == 0) {
             return game.GetPlayer().GetPosition();
         }
@@ -243,14 +257,18 @@ namespace ui {
             return;
         }
         DrawAttackBar(game.GetPlayer(), selectedAttack);
+        if (game.IsOnOpenExit()) {
+            DrawDescendButton(game.GetLevel() + 1, hoveredDescend);
+        }
 
         // Sans accents : la police par défaut de raylib ne les gère pas
-        const auto help = std::format("Graine : {}   |   Zoom : x{} (molette)   |   Clic gauche : se deplacer / attaquer"
-                                      "   |   1-2-3 : choisir une attaque   |   Clic droit : annuler   |   R : nouveau donjon"
-                                      "   |   Echap : pause", seed, renderer.GetZoom());
+        const auto help = std::format("Etage : {}   |   Zoom : x{} (molette)   |   Clic gauche : se deplacer / attaquer"
+                                      "   |   1-2-3 : choisir une attaque   |   Clic droit : annuler   |   Echap : pause",
+                                      game.GetLevel(), renderer.GetZoom());
         DrawText(help.c_str(), helpMargin, helpMargin, helpFontSize, RAYWHITE);
-        // Quartier suivant préparé par le thread de core::DungeonPreloader
-        const auto next = std::format("Quartier suivant : {}", preloader.IsReady(seed + 1) ? "pret" : "en preparation");
+        // Étage suivant préparé par le thread de core::DungeonPreloader
+        const auto nextReady = preloader.IsReady(NextLevelSeed());
+        const auto next = std::format("Etage suivant : {}", nextReady ? "pret" : "en preparation");
         DrawText(next.c_str(), helpMargin, helpMargin + helpLineHeight, helpFontSize, LIGHTGRAY);
 
         if (IsDeathScreenShown()) {

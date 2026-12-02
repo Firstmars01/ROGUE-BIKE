@@ -2,6 +2,7 @@
 #include <catch2/catch_all.hpp>
 #include <vector>
 #include <algorithm>
+#include <cstddef>
 
 import core.grid;
 import core.exceptions;
@@ -84,4 +85,27 @@ TEST_CASE("Contains cherche une case dans une liste", "[grid]") {
     REQUIRE(Contains(tiles, GridPos{3, 4}));
     REQUIRE_FALSE(Contains(tiles, GridPos{4, 3}));
     REQUIRE_FALSE(Contains({}, GridPos{0, 0}));
+}
+
+TEST_CASE("CellIndex calcule l'index ligne par ligne et refuse les cases hors de la carte", "[grid]") {
+    STATIC_REQUIRE(CellIndex(5, 4, GridPos{0, 0}) == std::size_t{0});
+    STATIC_REQUIRE(CellIndex(5, 4, GridPos{4, 0}) == std::size_t{4});
+    STATIC_REQUIRE(CellIndex(5, 4, GridPos{0, 1}) == std::size_t{5});
+    STATIC_REQUIRE(CellIndex(5, 4, GridPos{4, 3}) == std::size_t{19});
+    STATIC_REQUIRE_FALSE(CellIndex(5, 4, GridPos{5, 0}).has_value());
+    STATIC_REQUIRE_FALSE(CellIndex(5, 4, GridPos{0, 4}).has_value());
+    STATIC_REQUIRE_FALSE(CellIndex(5, 4, GridPos{-1, 2}).has_value());
+    STATIC_REQUIRE_FALSE(CellIndex(5, 4, GridPos{2, -1}).has_value());
+}
+
+TEST_CASE("Grid::IndexOf suit CellIndex avec les dimensions de la grille", "[grid]") {
+    const auto grid = Grid{5, 4};
+    REQUIRE(grid.IndexOf(GridPos{3, 2}) == CellIndex(5, 4, GridPos{3, 2}));
+    REQUIRE_FALSE(grid.IndexOf(GridPos{5, 2}).has_value());
+}
+
+TEST_CASE("AppendUnique n'ajoute que les cases absentes, dans l'ordre", "[grid]") {
+    auto tiles = std::vector<GridPos>{GridPos{1, 1}};
+    AppendUnique(tiles, {GridPos{2, 2}, GridPos{1, 1}, GridPos{3, 3}, GridPos{2, 2}});
+    REQUIRE(tiles == std::vector<GridPos>{GridPos{1, 1}, GridPos{2, 2}, GridPos{3, 3}});
 }

@@ -5,6 +5,7 @@ import std;
 
 export module ui.application;
 
+import core.config;
 import core.grid;
 import core.attacks;
 import core.game;
@@ -32,9 +33,10 @@ export namespace ui {
         void Run();
 
     private:
-        // Clavier et souris : menu de démarrage, écran de mort ou pause s'ils sont affichés, sinon pause (Échap), zoom (molette), choix d'une attaque
+        // Clavier et souris : menu de démarrage, écran de mort ou pause s'ils sont affichés, sinon pause (Échap), zoom,
+        // bouton Descendre (sur la bouche de métro ouverte) (molette), choix d'une attaque
         // (1/2/3 ou boutons), visée et attaque (clic gauche), annulation (clic droit), déplacement
-        // (clic gauche sans attaque choisie), nouveau quartier (R)
+        // (clic gauche sans attaque choisie)
         void HandleInput();
 
         // Menu de démarrage : survol des cartes et des boutons ; clic sur une carte (choix du personnage),
@@ -50,16 +52,25 @@ export namespace ui {
         // Abandonne la partie et revient au menu de démarrage (partie neuve et figée sur le même quartier)
         void ReturnToMenu();
 
-        // Écran de mort : bouton sous la souris ; Rejouer (clic ou Entrée), Nouveau quartier (clic ou R),
-        // Menu (clic ou M), Quitter (clic)
+        // Écran de mort : bouton sous la souris ; Rejouer (clic ou Entrée), Menu (clic ou M), Quitter (clic)
         void HandleDeathScreenInput();
 
         // Applique le choix de l'écran de mort
         void Apply(const DeathChoice choice);
 
-        // Lance une partie sur le quartier newSeed (préparé en arrière-plan s'il s'agit du suivant) :
-        // nouvelle partie, effets, visée et écran de mort remis à zéro, puis préparation du quartier newSeed + 1
-        void StartGame(const std::uint32_t newSeed);
+        // Lance l'étage newLevel (préparé en arrière-plan s'il s'agit du suivant) avec le personnage choisi,
+        // 100 PV et les statistiques carriedStats ; remet à zéro les effets, la visée, la pause et l'écran de mort,
+        // puis fait préparer l'étage newLevel + 1
+        void StartLevel(const int newLevel, const core::GameStats carriedStats);
+
+        // Commence une nouvelle partie à l'étage 1 (statistiques à zéro)
+        void StartRun();
+
+        // Descend à l'étage suivant (le joueur est sur la bouche de métro ouverte) : statistiques conservées
+        void Descend();
+
+        // Renvoie la graine de l'étage suivant celui de la partie en cours
+        std::uint32_t NextLevelSeed() const noexcept;
 
         // Indique si l'écran de mort est affiché (1 s après la mort)
         bool IsDeathScreenShown() const noexcept;
@@ -87,14 +98,14 @@ export namespace ui {
 
         // Ordre important : la fenêtre est créée avant le renderer (textures) et détruite après
         Window window;
-        std::uint32_t seed;
         core::CharacterKind character{core::CharacterKind::Biker};   // Personnage du joueur (avant game : sert à la créer)
         core::Game game;
-        core::DungeonPreloader preloader;                 // Thread qui prépare le quartier suivant
+        core::DungeonPreloader preloader;                 // Thread qui prépare l'étage suivant
         Renderer renderer;
         Effects effects;                                  // Créé après le renderer (a besoin de son origine)
         std::optional<core::GridPos> hoveredTile;        // Case praticable sous la souris
         std::optional<std::size_t> hoveredButton;        // Bouton d'attaque sous la souris
+        bool hoveredDescend{false};                      // Bouton Descendre sous la souris
         std::optional<std::size_t> selectedAttack;       // Attaque en cours de visée
         core::Seconds timeSinceDeath{0.0f};              // Temps écoulé depuis la mort du joueur
         std::optional<DeathChoice> hoveredDeathButton;   // Bouton de l'écran de mort sous la souris

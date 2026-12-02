@@ -29,7 +29,6 @@ export namespace core {
         Seconds survivalTime{0.0f};      // Temps de jeu tant que la partie est en cours
         int bossesDefeated{0};           // Chefs de gang tués (un par étage)
         int civiliansKilled{0};          // Civils tués (par le joueur ou par les adversaires)
-        int levelReached{1};             // Étage le plus profond atteint
     };
 
     // Type d'entité touchée par une frappe
@@ -151,6 +150,12 @@ export namespace core {
         std::vector<StrikeEvent> TakeStrikeEvents();
 
     private:
+        // Appelle action sur chaque adversaire en vie : les ennemis, puis le boss
+        void ForEachHostile(const std::function<void(Hostile&)>& action);
+
+        // Comme ci-dessus, en lecture seule
+        void ForEachHostile(const std::function<void(const Hostile&)>& action) const;
+
         // Renvoie l'index de la salle qui contient pos, ou std::nullopt (couloir)
         std::optional<std::size_t> RoomOf(const GridPos pos) const;
 
@@ -183,6 +188,12 @@ export namespace core {
         // la plus proche de sa distance préférée au joueur (au hasard parmi les meilleures).
         // Reste sur place si aucune position ne convient.
         void Jump(Hostile& hostile);
+
+        // Renvoie la note d'un adversaire de forme footprint (cases relatives à sa position) posé sur candidate :
+        // écart entre sa distance au joueur et preferredDistance (0 = idéal), ou std::nullopt si une de ses cases
+        // n'est pas un sol libre de area (taken : cases déjà occupées)
+        std::optional<int> JumpScore(const std::vector<GridPos>& footprint, const GridPos candidate, const Room& area,
+                                     const std::vector<GridPos>& taken, const int preferredDistance) const;
 
         // Renvoie les cases occupées par le joueur, les civils et les adversaires autres que self
         std::vector<GridPos> TilesTakenByOthers(const Hostile& self) const;
