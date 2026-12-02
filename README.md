@@ -2,6 +2,7 @@
 
 Jeu de rôle tactique en temps réel en vue isométrique (pixel art 2.5D), réalisé en C++23 moderne (TP noté C++ Moderne, esimed).
 Le joueur choisit l'un des 6 personnages (motard, membre de gang, biker, pilote de cross, motarde, livreur), puis parcourt des quartiers générés procéduralement (places reliées par des rues), part d'une plaque d'égout, affronte des voyous et un chef de gang au milieu de joggeurs qui se promènent, puis rejoint la bouche de métro pour descendre à l'étage suivant.
+Plus une attaque inflige de dégâts, plus elle progresse : à chaque rang, le joueur choisit un bonus (dégâts, recharge, zone, portée, immobilisation) ou un effet spécial (brûlure, étourdissement, recul, vol de vie).
 Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autre prépare le quartier suivant.
 
 ## Technologies
@@ -230,7 +231,7 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 ### Progression des attaques (modules `core.skills`, `core.entities`, `core.game` et `ui.upgradeMenu`)
 
 - Chaque attaque du joueur a sa propre progression : les PV réellement retirés aux voyous et au chef de gang avec cette attaque remplissent sa barre (les civils ne comptent pas).
-- 3 rangs, à 100, 300 et 700 dégâts cumulés. À chaque rang gagné, la partie se fige et 3 bonus tirés au hasard sont proposés ; on en choisit un avec `1`, `2` ou `3`. Si plusieurs rangs sont gagnés d'un coup, les choix s'enchaînent.
+- 3 rangs, à 100, 300 et 700 dégâts cumulés. À chaque rang gagné, la partie se fige (`GameState::ChoosingUpgrade` : temps, adversaires, brûlures, attaques et déplacements arrêtés) et jusqu'à 3 bonus tirés au hasard sont proposés, parmi ceux qui ne sont pas encore pris et qui ont un effet sur l'attaque ; on en choisit un par un clic sur sa carte ou avec `1`, `2` ou `3`. Si plusieurs rangs sont gagnés d'un coup, les choix s'enchaînent.
 - La progression est conservée d'un étage à l'autre et repart de zéro sur une nouvelle partie (mort, « Rejouer » ou retour au menu).
 - Le jeu utilise toujours l'attaque améliorée (`Player::GetEffectiveAttack`) : cases visables, zone, dégâts, recharge, immobilisation, barre d'attaques.
 - Écran de choix (`ui.upgradeMenu`) : voile, « NOUVEAU RANG », nom de l'attaque et rang, puis une carte par bonus (nom et valeur, courte description). La carte survolée s'éclaircit ; un clic ou la touche indiquée la choisit.
@@ -290,7 +291,7 @@ Chaque bonus ne peut être pris qu'une fois par attaque. Les effets spéciaux ne
 
 - `core::Game` tient des statistiques (`GameStats`, via `GetStats()`) : ennemis tués, civils tués (par le joueur ou par les adversaires), dégâts réellement infligés aux adversaires et reçus (un ennemi à 10 PV touché par le cocktail ne compte que 10), temps survécu (arrêté à la mort), chef de gang vaincu ou non.
 - 1 s après la mort (pour voir le dernier coup), un voile rouge semi-transparent couvre la carte figée, avec le titre « VOUS ETES MORT », les statistiques et 3 boutons : « Rejouer » (ou Entrée), « Menu » (ou M, retour au choix du personnage), « Quitter ». Le bouton sous la souris est encadré en jaune.
-- Pendant l'écran de mort, seules ses commandes sont actives (Échap ne fait rien). Une nouvelle partie remet à zéro la partie, les statistiques, les effets, la visée et l'écran.
+- Pendant l'écran de mort, seules ses commandes sont actives (Échap ne fait rien). Une nouvelle partie remet à zéro la partie, les statistiques, la progression des attaques, les effets, la visée et l'écran.
 
 ### Threads (modules `core.wanderWorker` et `core.dungeonPreloader`)
 

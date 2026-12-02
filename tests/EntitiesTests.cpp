@@ -306,11 +306,10 @@ TEST_CASE("Un adversaire etourdi frappe plus tard, seulement s'il est actif", "[
 
 TEST_CASE("Un adversaire en feu renvoie les degats de brulure et retient l'attaque responsable", "[hostile][skills]") {
     auto enemy = Enemy{GridPos{0, 0}, EnemyKind::Heavy};
-    REQUIRE_FALSE(enemy.IsBurning());
+    REQUIRE(enemy.AdvanceBurn(burnDuration) == 0);            // ne brûle pas
     enemy.Ignite(12, 2);
-    REQUIRE(enemy.IsBurning());
     REQUIRE(enemy.GetBurnSource() == 2);
     REQUIRE(enemy.AdvanceBurn(burnDuration) == 12);
-    REQUIRE_FALSE(enemy.IsBurning());
+    REQUIRE(enemy.AdvanceBurn(burnDuration) == 0);            // brûlure terminée
     REQUIRE(enemy.GetHealth() == Enemy::startHealth);         // les PV sont retirés par la partie
 }

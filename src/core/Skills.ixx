@@ -105,9 +105,6 @@ export namespace core {
         // Renvoie le nombre de rangs gagnés (chacun ouvre un choix de bonus).
         int AddDamage(const int amount) noexcept;
 
-        // Renvoie les dégâts cumulés (au plus le dernier seuil)
-        int GetDamage() const noexcept;
-
         // Renvoie le rang actuel (0 à maxSkillRank)
         int GetRank() const noexcept;
 

@@ -49,10 +49,11 @@ TEST_CASE("AddDamage fait monter les rangs et renvoie le nombre de rangs gagnes"
 TEST_CASE("AddDamage ignore les valeurs negatives et borne le cumul", "[skills]") {
     auto progress = SkillProgress{};
     REQUIRE(progress.AddDamage(-50) == 0);
-    REQUIRE(progress.GetDamage() == 0);
+    REQUIRE(progress.RankProgress() == Catch::Approx(0.0f));
     progress.AddDamage(std::numeric_limits<int>::max());
     progress.AddDamage(std::numeric_limits<int>::max());
-    REQUIRE(progress.GetDamage() == rankThresholds.back());
+    REQUIRE(progress.GetRank() == maxSkillRank);            // pas de dépassement d'entier
+    REQUIRE(progress.RankProgress() == Catch::Approx(1.0f));
 }
 
 TEST_CASE("RankProgress donne l'avancement vers le rang suivant", "[skills]") {

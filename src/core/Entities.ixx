@@ -1,5 +1,6 @@
 // Module core.entities (interface) : entités du jeu.
-// Entity (abstraite) -> Player (abstraite, personnages dans core.characters) ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur) -> Enemy, Boss.
+// Entity (abstraite) -> Player (abstraite, personnages dans core.characters) ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur,
+// étourdissement et brûlure) -> Enemy, Boss. Le joueur garde la progression de ses attaques (core.skills).
 // Implémentation : Entities.cpp
 module;
 import std;
@@ -198,9 +199,6 @@ export namespace core {
 
         // Fait avancer la brûlure de elapsed et renvoie les PV à retirer maintenant (0 s'il ne brûle pas)
         int AdvanceBurn(const Seconds elapsed) noexcept;
-
-        // Indique si l'adversaire brûle
-        bool IsBurning() const noexcept;
 
         // Renvoie l'index de l'attaque du joueur à l'origine de la brûlure
         std::size_t GetBurnSource() const noexcept;

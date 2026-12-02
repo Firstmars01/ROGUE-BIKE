@@ -81,10 +81,6 @@ namespace core {
         return GetRank() - rankBefore;
     }
 
-    int SkillProgress::GetDamage() const noexcept {
-        return damage;
-    }
-
     int SkillProgress::GetRank() const noexcept {
         return RankForDamage(damage);
     }

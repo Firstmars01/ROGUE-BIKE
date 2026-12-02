@@ -1,5 +1,6 @@
-// Module ui.effects (interface) : effets visuels des attaques (sprites animés, particules, chiffres de dégâts,
-// clignotement des entités touchées). Logique pure, sans raylib : le dessin est fait par ui.renderer.
+// Module ui.effects (interface) : effets visuels des attaques (sprites animés, particules, textes flottants,
+// clignotement des entités touchées) et de la progression (« Rang N ! », clignotement du bouton de l'attaque,
+// brûlure, étourdissement, recul, PV rendus). Logique pure, sans raylib : le dessin est fait par ui.renderer.
 // Implémentation : Effects.cpp
 module;
 import std;

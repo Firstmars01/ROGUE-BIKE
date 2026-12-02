@@ -1,5 +1,5 @@
 // Module core.game (interface) : règles d'une partie en temps réel (déplacements, attaques du joueur,
-// activation et frappes des adversaires, promenade des civils, morts). Aucune dépendance graphique.
+// progression des attaques et effets spéciaux, activation et frappes des adversaires, promenade des civils, morts). Aucune dépendance graphique.
 // Implémentation : Game.cpp
 module;
 import std;

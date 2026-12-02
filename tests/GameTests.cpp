@@ -593,8 +593,8 @@ TEST_CASE("Les statistiques des etages precedents continuent de s'additionner", 
 TEST_CASE("Les PV retires aux adversaires font progresser l'attaque utilisee, pas ceux des civils", "[skills]") {
     auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}, {GridPos{11, 0}}), 1};
     REQUIRE(game.TryAttack(1, GridPos{10, 1}));   // klaxon : 20 dégâts au voyou et au civil
-    REQUIRE(game.GetPlayer().GetSkills()[1].GetDamage() == 20);
-    REQUIRE(game.GetPlayer().GetSkills()[0].GetDamage() == 0);
+    REQUIRE(game.GetPlayer().GetSkills()[1].RankProgress() == Catch::Approx(0.2f));   // 20 / 100
+    REQUIRE(game.GetPlayer().GetSkills()[0].RankProgress() == Catch::Approx(0.0f));
     REQUIRE(game.GetState() == GameState::Playing);
 }
 
@@ -682,12 +682,13 @@ TEST_CASE("Brulure : 30 % des degats en plus sur 3 s, comptes dans les statistiq
                      CharacterKind::Biker, 1, {}, SkillsWith(0, {SkillBonus::Burn})};
     REQUIRE(game.GetState() == GameState::Playing);
     REQUIRE(game.TryAttack(0, GridPos{11, 2}));            // casque : 25, brûlure : 7
-    REQUIRE(game.GetEnemies()[0]->IsBurning());
     game.Update(burnDuration);
 
     REQUIRE(game.GetEnemies()[0]->GetHealth() == 75 - 25 - 7);
     REQUIRE(game.GetStats().damageDealt == 32);
-    REQUIRE(game.GetPlayer().GetSkills()[0].GetDamage() == rankThresholds[0] + 32);
+    // Progression : 100 + 32, soit 32 / 200 vers le rang 2
+    REQUIRE(game.GetPlayer().GetSkills()[0].GetRank() == 1);
+    REQUIRE(game.GetPlayer().GetSkills()[0].RankProgress() == Catch::Approx(32.0f / 200.0f));
     auto burned = 0;
     for (const auto& event : EventsOf(game.TakeSkillEvents(), SkillEventKind::Burn)) {
         REQUIRE(event.position == GridPos{11, 2});

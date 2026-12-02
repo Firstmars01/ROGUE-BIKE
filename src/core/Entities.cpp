@@ -182,10 +182,6 @@ namespace core {
         return burn.Advance(elapsed);
     }
 
-    bool Hostile::IsBurning() const noexcept {
-        return burn.IsActive();
-    }
-
     std::size_t Hostile::GetBurnSource() const noexcept {
         return burnSource;
     }
