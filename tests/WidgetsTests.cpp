@@ -87,3 +87,7 @@ TEST_CASE("Le bouton Descendre est centre au-dessus de la barre d'attaques", "[h
     REQUIRE_FALSE(IsDescendButtonAt(ScreenPos{1140.0f, 925.0f}));
     REQUIRE_FALSE(AttackButtonAt(ScreenPos{960.0f, 925.0f}).has_value());
 }
+
+TEST_CASE("Les cartes du menu affichent les seuils des rangs", "[startMenu][skills]") {
+    REQUIRE(RankThresholdsLabel() == "Rangs : 100/300/700");
+}

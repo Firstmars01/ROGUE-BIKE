@@ -73,12 +73,28 @@ export namespace ui {
         Lifetime time;
     };
 
-    // Chiffre de dégâts qui monte au-dessus d'une entité touchée
-    struct DamageText {
-        ScreenPos start;
-        int amount;
-        core::HitTarget target;   // Entité touchée (choisit la couleur du chiffre)
-        Lifetime time;
+    // Nature d'un texte flottant (choisit sa couleur et sa taille)
+    enum class TextKind {
+        HostileDamage,    // Dégâts sur un adversaire
+        PlayerDamage,     // Dégâts sur le joueur
+        CivilianDamage,   // Dégâts sur un civil
+        BurnDamage,       // Tranche de brûlure
+        Heal,             // PV rendus au joueur (vol de vie)
+        RankUp            // Nouveau rang d'une attaque
+    };
+
+    // Texte qui monte au-dessus d'une entité : chiffre de dégâts, PV rendus ou nouveau rang
+    struct FloatingText {
+        ScreenPos start{};
+        std::string text{};
+        TextKind kind{TextKind::HostileDamage};
+        Lifetime time{};
+    };
+
+    // Clignotement du bouton d'une attaque qui vient de gagner un rang
+    struct AttackFlash {
+        std::size_t attackIndex{0};
+        Lifetime time{};
     };
 
     // Clignotement de l'entité touchée en position
@@ -157,8 +173,8 @@ export namespace ui {
                && static_cast<int>(LocalTime(particle.time).count() / 0.12f) % 2 == 1;
     }
 
-    // Renvoie de combien de pixels le chiffre de dégâts est monté
-    constexpr float RiseOf(const DamageText& text) noexcept {
+    // Renvoie de combien de pixels le texte est monté
+    constexpr float RiseOf(const FloatingText& text) noexcept {
         return 18.0f * Progress(text.time);
     }
 
@@ -170,12 +186,20 @@ export namespace ui {
         static constexpr core::Seconds damageTextDuration{0.8f};   // Durée d'affichage d'un chiffre de dégâts
         static constexpr core::Seconds throwFlight{0.4f};          // Vol d'un objet lancé loin (cocktail, bidon, colis, bouteille)
         static constexpr core::Seconds quickThrowFlight{0.3f};     // Vol d'un objet lancé près (pétard, boue)
+        static constexpr core::Seconds rankTextDuration{1.5f};     // Durée d'affichage de « Rang N ! »
+        static constexpr core::Seconds rankFlashDuration{1.2f};    // Clignotement du bouton d'une attaque qui gagne un rang
+        static constexpr core::Seconds rankFlashPeriod{0.15f};     // Durée d'une phase allumée ou éteinte de ce clignotement
 
         // origin : centre de la case (0, 0) à l'écran (voir CenteredOrigin) ; seed : graine du hasard des particules
         Effects(const ScreenPos origin, const std::uint32_t seed);
 
         // Crée les effets de event : effet propre à l'attaque, puis chiffres de dégâts et clignotements des entités touchées
         void Add(const core::StrikeEvent& event);
+
+        // Crée les effets d'un événement de progression : « Rang N ! » au-dessus du joueur et clignotement du bouton
+        // de l'attaque, chiffre orange et flammes d'une brûlure, anneau d'un étourdissement, poussière d'un recul,
+        // chiffre vert des PV rendus
+        void AddSkillEvent(const core::SkillEvent& event);
 
         // Fait vieillir les effets de elapsed (durée négative ignorée) et retire ceux qui sont terminés
         void Update(const core::Seconds elapsed);
@@ -189,8 +213,11 @@ export namespace ui {
         // Renvoie les particules en cours (certaines pas encore apparues)
         const std::vector<Particle>& GetParticles() const noexcept;
 
-        // Renvoie les chiffres de dégâts en cours
-        const std::vector<DamageText>& GetDamageTexts() const noexcept;
+        // Indique si le bouton de l'attaque index doit être mis en évidence à cette image (nouveau rang)
+        bool IsAttackFlashing(const std::size_t index) const;
+
+        // Renvoie les textes flottants en cours (chiffres de dégâts, PV rendus, nouveaux rangs)
+        const std::vector<FloatingText>& GetFloatingTexts() const noexcept;
 
         // Renvoie le délai entre la frappe event et son arrivée sur tile : vol de l'objet lancé,
         // propagation des ondes (klaxon, batte, onde de choc, dérapage...) depuis l'attaquant, 0 sinon
@@ -225,6 +252,10 @@ export namespace ui {
         // Ajoute les chiffres de dégâts et les clignotements des entités touchées par event
         void AddHits(const core::StrikeEvent& event);
 
+        // Ajoute text au-dessus de la case pos, à partir de delay, pendant duration
+        void AddText(const core::GridPos pos, std::string text, const TextKind kind, const core::Seconds delay,
+                     const core::Seconds duration);
+
         // Renvoie le centre de la case pos à l'écran
         ScreenPos TileCenter(const core::GridPos pos) const noexcept;
 
@@ -234,8 +265,9 @@ export namespace ui {
         ScreenPos origin;
         std::mt19937 random;
         std::vector<Particle> particles;
-        std::vector<DamageText> damageTexts;
+        std::vector<FloatingText> floatingTexts;
         std::vector<HitFlash> flashes;
+        std::vector<AttackFlash> attackFlashes;
     };
 
 }

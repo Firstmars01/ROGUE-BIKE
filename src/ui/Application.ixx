@@ -56,7 +56,8 @@ export namespace ui {
         // Écran de mort : bouton sous la souris ; Rejouer (clic ou Entrée), Menu (clic ou M), Quitter (clic)
         void HandleDeathScreenInput();
 
-        // Choix d'un bonus (nouveau rang d'une attaque) : touches 1, 2 et 3 ; le choix est validé par core::Game
+        // Choix d'un bonus (nouveau rang d'une attaque) : carte sous la souris, clic ou touches 1, 2 et 3 ;
+        // le choix est validé par core::Game
         void HandleUpgradeInput();
 
         // Applique le choix de l'écran de mort
@@ -118,6 +119,7 @@ export namespace ui {
         std::optional<StartChoice> hoveredStartButton;   // Bouton Jouer ou Quitter sous la souris
         bool paused{false};                              // Menu de pause affiché (partie figée)
         std::optional<PauseChoice> hoveredPauseButton;   // Bouton du menu de pause sous la souris
+        std::optional<std::size_t> hoveredUpgrade;       // Carte de bonus sous la souris (nouveau rang)
         std::optional<std::size_t> hoveredCard;          // Carte de personnage sous la souris
         std::vector<std::unique_ptr<core::Player>> roster;   // Un exemplaire de chaque personnage (cartes du menu)
     };

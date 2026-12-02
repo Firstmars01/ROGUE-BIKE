@@ -8,7 +8,6 @@ module ui.hud;
 
 import core.config;
 import core.attacks;
-import ui.widgets;
 
 namespace ui {
 
@@ -25,6 +24,16 @@ namespace ui {
         constexpr Rgba borderColor{110, 105, 120, 255};
         constexpr Rgba selectedBorderColor{250, 200, 60, 255};
         constexpr Color readyTextColor{120, 220, 120, 255};
+        constexpr Color rankTextColor{250, 200, 60, 255};
+        constexpr Rgba flashColor{90, 70, 30, 240};             // Fond du bouton qui clignote (nouveau rang)
+        constexpr Rgba flashBorderColor{255, 215, 70, 255};
+        constexpr Rgba progressBackColor{15, 12, 20, 220};
+        constexpr Rgba progressColor{250, 200, 60, 255};
+
+        // Barre de progression dans le bas du bouton
+        constexpr float progressMargin{12.0f};
+        constexpr float progressBottom{5.0f};    // Espace sous la barre (sous la ligne de détail)
+        constexpr float progressHeight{5.0f};
 
         // Bouton Descendre, centré juste au-dessus de la barre d'attaques
         constexpr float descendWidth{360.0f};
@@ -46,9 +55,28 @@ namespace ui {
             const auto height = box.height * ratio;
             return ButtonBox{ScreenPos{box.topLeft.x, box.topLeft.y + box.height - height}, box.width, height};
         }
+
+        // Dessine la barre de progression de skill dans le bas de box : fond, puis remplissage
+        void DrawProgress(const ButtonBox& box, const core::SkillProgress& skill) {
+            DrawBox(ProgressBarBox(box, 1.0f), progressBackColor);
+            DrawBox(ProgressBarBox(box, skill.RankProgress()), progressColor);
+        }
     }
 
-    void DrawAttackBar(const core::Player& player, const std::optional<std::size_t> selected) {
+    std::string RankLabel(const core::SkillProgress& skill) {
+        return std::format("Rang {}/{}", skill.GetRank(), core::maxSkillRank);
+    }
+
+    ButtonBox ProgressBarBox(const ButtonBox& button, const float ratio) noexcept {
+        const auto fullWidth = std::max(0.0f, button.width - 2.0f * progressMargin);
+        return ButtonBox{
+            ScreenPos{button.topLeft.x + progressMargin, button.topLeft.y + button.height - progressBottom - progressHeight},
+            fullWidth * std::clamp(ratio, 0.0f, 1.0f),
+            progressHeight
+        };
+    }
+
+    void DrawAttackBar(const core::Player& player, const std::optional<std::size_t> selected, const Effects& effects) {
         const auto boxes = AttackBoxes();
         for (auto index = std::size_t{0}; index < boxes.size(); ++index) {
             // Attaque améliorée : dégâts et recharge affichés sont ceux réellement utilisés
@@ -58,7 +86,8 @@ namespace ui {
             }
             const auto& attack = *effective;
             const auto& box = boxes[index];
-            DrawBox(box, buttonColor);
+            const auto flashing = effects.IsAttackFlashing(index);
+            DrawBox(box, flashing ? flashColor : buttonColor);
 
             // Voile de cooldown : sa hauteur suit le temps restant (contrat : cooldown > 0)
             assert(attack.cooldown > core::Seconds{0.0f});
@@ -66,8 +95,13 @@ namespace ui {
             // Borné à 1 : un bonus de recharge choisi pendant un cooldown le rend plus court que le temps restant
             DrawBox(LowerPart(box, std::clamp(remaining / attack.cooldown, 0.0f, 1.0f)), cooldownColor);
 
+            // Bordure : dorée et épaisse pendant le clignotement, jaune si l'attaque est choisie
             const auto isSelected = selected == index;
-            DrawFrame(box, isSelected ? 3.0f : 1.0f, isSelected ? selectedBorderColor : borderColor);
+            if (flashing) {
+                DrawFrame(box, 4.0f, flashBorderColor);
+            } else {
+                DrawFrame(box, isSelected ? 3.0f : 1.0f, isSelected ? selectedBorderColor : borderColor);
+            }
 
             // Texte sans accents : police raylib par défaut
             const auto left = static_cast<int>(box.topLeft.x) + 12;
@@ -78,6 +112,13 @@ namespace ui {
             const auto detail = ready ? std::format("Pret  -  {} degats", attack.damage)
                                       : std::format("{:.1f} s", remaining.count());
             DrawText(detail.c_str(), left, top + 42, detailFontSize, ready ? readyTextColor : LIGHTGRAY);
+
+            // Rang à droite de la ligne de détail, barre de progression en bas du bouton
+            const auto& skill = player.GetSkills()[index];
+            const auto rank = RankLabel(skill);
+            const auto rankLeft = static_cast<int>(box.topLeft.x + box.width) - 12 - MeasureText(rank.c_str(), detailFontSize);
+            DrawText(rank.c_str(), rankLeft, top + 42, detailFontSize, rankTextColor);
+            DrawProgress(box, skill);
         }
     }
 

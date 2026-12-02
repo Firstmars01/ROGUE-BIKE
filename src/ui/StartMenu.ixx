@@ -9,6 +9,7 @@ export module ui.startMenu;
 
 import core.entities;
 import core.pathfinding;
+import core.skills;
 import ui.isoMath;
 
 export namespace ui {
@@ -23,7 +24,7 @@ export namespace ui {
     };
 
     // Dessine le menu de démarrage sur tout le canevas : voile, titre, une carte par personnage de roster
-    // (ordre de core::allCharacters : nom, vitesse, forme de zone, attaques), puis les boutons Jouer et Quitter.
+    // (ordre de core::allCharacters : nom, vitesse, forme de zone, attaques, seuils des rangs), puis les boutons Jouer et Quitter.
     // selected : personnage choisi (encadré en jaune) ; hoveredCard : carte sous la souris ;
     // hoveredButton : bouton sous la souris
     void DrawStartMenu(const std::vector<std::unique_ptr<core::Player>>& roster, const std::size_t selected,
@@ -37,6 +38,9 @@ export namespace ui {
 
     // Renvoie le bouton (Jouer ou Quitter) sous le point screen (coordonnées du canevas), ou std::nullopt
     std::optional<StartChoice> StartButtonAt(const ScreenPos screen);
+
+    // Renvoie la ligne des seuils de rang affichée sur chaque carte (dégâts cumulés : "Rangs : 100/300/700")
+    std::string RankThresholdsLabel();
 
     // Renvoie le nom affiché de la forme de zone style (sans accents : police raylib)
     std::string_view MoveStyleLabel(const core::MoveStyle style) noexcept;

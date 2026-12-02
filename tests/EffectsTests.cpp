@@ -3,6 +3,7 @@
 #include <catch2/catch_all.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 import core.grid;
@@ -123,9 +124,9 @@ TEST_CASE("Une entite touchee clignote et affiche ses degats", "[effects]") {
     auto effects = Effects{origin, 1};
     effects.Add(MakeEvent(helmetStrike, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25, HitTarget::Hostile}}));
 
-    REQUIRE(effects.GetDamageTexts().size() == 1);
-    REQUIRE(effects.GetDamageTexts()[0].amount == 25);
-    REQUIRE(effects.GetDamageTexts()[0].target == HitTarget::Hostile);
+    REQUIRE(effects.GetFloatingTexts().size() == 1);
+    REQUIRE(effects.GetFloatingTexts()[0].text == "-25");
+    REQUIRE(effects.GetFloatingTexts()[0].kind == TextKind::HostileDamage);
     REQUIRE(effects.IsFlashing(GridPos{2, 2}));
     REQUIRE_FALSE(effects.IsFlashing(GridPos{3, 2}));
 
@@ -140,7 +141,7 @@ TEST_CASE("Une entite touchee clignote et affiche ses degats", "[effects]") {
 TEST_CASE("Les degats recus par le joueur sont marques comme tels", "[effects]") {
     auto effects = Effects{origin, 1};
     effects.Add(MakeEvent(knifeStab, GridPos{2, 2}, GridPos{2, 2}, {GridPos{3, 2}}, {Hit{GridPos{3, 2}, 8, HitTarget::Player}}));
-    REQUIRE(effects.GetDamageTexts()[0].target == HitTarget::Player);
+    REQUIRE(effects.GetFloatingTexts()[0].kind == TextKind::PlayerDamage);
 }
 
 TEST_CASE("Les effets disparaissent une fois termines", "[effects]") {
@@ -154,14 +155,14 @@ TEST_CASE("Les effets disparaissent une fois termines", "[effects]") {
 
     effects.Update(Seconds{10.0f});
     REQUIRE(effects.GetParticles().empty());
-    REQUIRE(effects.GetDamageTexts().empty());
+    REQUIRE(effects.GetFloatingTexts().empty());
     REQUIRE_FALSE(effects.IsFlashing(GridPos{6, 2}));
 
     effects.Add(MakeEvent(hornBlast, GridPos{2, 2}, GridPos{2, 2}, {GridPos{2, 2}}));
     effects.Add(MakeEvent(helmetStrike, GridPos{1, 2}, GridPos{2, 2}, {GridPos{2, 2}}, {Hit{GridPos{2, 2}, 25, HitTarget::Hostile}}));
     effects.Clear();
     REQUIRE(effects.GetParticles().empty());
-    REQUIRE(effects.GetDamageTexts().empty());
+    REQUIRE(effects.GetFloatingTexts().empty());
     REQUIRE_FALSE(effects.IsFlashing(GridPos{2, 2}));
 }
 
@@ -204,4 +205,48 @@ TEST_CASE("Seules les attaques a distance lancent un objet", "[effects]") {
     REQUIRE(Effects::ProjectileOf(AttackId::BottleThrow) == EffectSprite::GlassBottle);
     REQUIRE_FALSE(Effects::ProjectileOf(AttackId::Wrench).has_value());
     REQUIRE_FALSE(Effects::ProjectileOf(AttackId::HornBlast).has_value());
+}
+
+// ----- Événements de progression -----
+
+TEST_CASE("Un nouveau rang affiche Rang N ! et fait clignoter le bouton de l'attaque", "[effects][skills]") {
+    auto effects = Effects{origin, 1};
+    effects.AddSkillEvent(SkillEvent{SkillEventKind::RankUp, GridPos{2, 2}, 2, 1});
+
+    REQUIRE(effects.GetFloatingTexts().size() == 1);
+    REQUIRE(effects.GetFloatingTexts()[0].text == "Rang 2 !");
+    REQUIRE(effects.GetFloatingTexts()[0].kind == TextKind::RankUp);
+    REQUIRE(effects.IsAttackFlashing(1));
+    REQUIRE_FALSE(effects.IsAttackFlashing(0));
+
+    effects.Update(Effects::rankFlashPeriod + Seconds{0.01f});   // phase éteinte
+    REQUIRE_FALSE(effects.IsAttackFlashing(1));
+    effects.Update(Effects::rankFlashDuration);                  // clignotement terminé
+    REQUIRE_FALSE(effects.IsAttackFlashing(1));
+    effects.Update(Effects::rankTextDuration);
+    REQUIRE(effects.GetFloatingTexts().empty());
+}
+
+TEST_CASE("Brulure, vol de vie, etourdissement et recul ont chacun leur effet", "[effects][skills]") {
+    auto effects = Effects{origin, 1};
+    effects.AddSkillEvent(SkillEvent{SkillEventKind::Burn, GridPos{3, 3}, 4, 2});
+    REQUIRE(effects.GetFloatingTexts().back().text == "-4");
+    REQUIRE(effects.GetFloatingTexts().back().kind == TextKind::BurnDamage);
+    REQUIRE(CountSprite(effects, EffectSprite::Flame) == 1);
+
+    effects.AddSkillEvent(SkillEvent{SkillEventKind::Lifesteal, GridPos{1, 1}, 6, 0});
+    REQUIRE(effects.GetFloatingTexts().back().text == "+6");
+    REQUIRE(effects.GetFloatingTexts().back().kind == TextKind::Heal);
+
+    effects.AddSkillEvent(SkillEvent{SkillEventKind::Stun, GridPos{3, 3}, 0, 0});
+    REQUIRE(CountSprite(effects, EffectSprite::Ring) == 1);
+
+    const auto dustBefore = CountSprite(effects, EffectSprite::Dust);
+    effects.AddSkillEvent(SkillEvent{SkillEventKind::Knockback, GridPos{4, 3}, 0, 0});
+    REQUIRE(CountSprite(effects, EffectSprite::Dust) > dustBefore);
+    REQUIRE(effects.GetFloatingTexts().size() == 2);   // ni l'étourdissement ni le recul n'ajoutent de texte
+
+    effects.Clear();
+    REQUIRE(effects.GetFloatingTexts().empty());
+    REQUIRE(effects.GetParticles().empty());
 }

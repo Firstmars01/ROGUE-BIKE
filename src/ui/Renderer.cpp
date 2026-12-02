@@ -168,20 +168,31 @@ namespace ui {
         // Une entité qui vient d'être touchée clignote en rouge
         constexpr Color hitTint{255, 80, 80, 255};
 
-        // Chiffres de dégâts : jaune sur un adversaire, rouge sur le joueur, ombre noire
+        // Textes flottants, avec une ombre noire : jaune sur un adversaire, rouge sur le joueur, bleu clair sur un civil,
+        // orange pour la brûlure, vert pour les PV rendus, doré et plus grand pour un nouveau rang
         constexpr int damageFontSize{10};
+        constexpr int rankUpFontSize{14};
         constexpr Color enemyDamageColor{255, 220, 60, 255};
         constexpr Color playerDamageColor{255, 70, 60, 255};
         constexpr Color civilianDamageColor{150, 220, 255, 255};
+        constexpr Color burnDamageColor{255, 140, 30, 255};
+        constexpr Color healColor{90, 230, 110, 255};
+        constexpr Color rankUpColor{255, 205, 50, 255};
 
-        // Renvoie la couleur du chiffre de dégâts selon l'entité touchée
-        Color DamageColorFor(const core::HitTarget target) {
-            switch (target) {
-                case core::HitTarget::Player:
+        // Renvoie la couleur d'un texte flottant selon sa nature
+        Color TextColorFor(const TextKind kind) {
+            switch (kind) {
+                case TextKind::PlayerDamage:
                     return playerDamageColor;
-                case core::HitTarget::Civilian:
+                case TextKind::CivilianDamage:
                     return civilianDamageColor;
-                case core::HitTarget::Hostile:
+                case TextKind::BurnDamage:
+                    return burnDamageColor;
+                case TextKind::Heal:
+                    return healColor;
+                case TextKind::RankUp:
+                    return rankUpColor;
+                case TextKind::HostileDamage:
                     break;
             }
             return enemyDamageColor;
@@ -443,18 +454,18 @@ namespace ui {
     }
 
     void Renderer::DrawEffects(const Effects& effects) const {
-        // Particules apparues (dans l'ordre de création), puis chiffres de dégâts par-dessus
+        // Particules apparues (dans l'ordre de création), puis textes flottants par-dessus
         for (const auto& particle : effects.GetParticles()) {
             if (HasStarted(particle.time)) {
                 sprites->EffectAt(particle.sprite).DrawCentered(PositionOf(particle), ScaleOf(particle), IsFlipped(particle),
                                                                WithOpacity(WHITE, OpacityOf(particle)));
             }
         }
-        for (const auto& text : effects.GetDamageTexts()) {
+        for (const auto& text : effects.GetFloatingTexts()) {
             if (HasStarted(text.time)) {
-                const auto color = DamageColorFor(text.target);
-                DrawShadowedText(std::format("-{}", text.amount), ScreenPos{text.start.x, text.start.y - RiseOf(text)},
-                                 damageFontSize, WithOpacity(color, 1.0f - Progress(text.time)));
+                const auto fontSize = text.kind == TextKind::RankUp ? rankUpFontSize : damageFontSize;
+                DrawShadowedText(text.text, ScreenPos{text.start.x, text.start.y - RiseOf(text)},
+                                 fontSize, WithOpacity(TextColorFor(text.kind), 1.0f - Progress(text.time)));
             }
         }
     }

@@ -164,8 +164,15 @@ namespace ui {
     }
 
     void Application::HandleUpgradeInput() {
+        const auto& offer = game.GetUpgradeOffer();
+        hoveredUpgrade = offer ? UpgradeCardAt(offer->bonuses.size(), window.MousePosition()) : std::nullopt;
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && hoveredUpgrade && game.ChooseUpgrade(*hoveredUpgrade)) {
+            hoveredUpgrade.reset();
+            return;
+        }
         for (auto index = std::size_t{0}; index < attackKeys.size(); ++index) {
             if (IsKeyPressed(attackKeys[index]) && game.ChooseUpgrade(index)) {
+                hoveredUpgrade.reset();
                 return;
             }
         }
@@ -195,6 +202,7 @@ namespace ui {
         selectedAttack.reset();
         hoveredDeathButton.reset();
         hoveredPauseButton.reset();
+        hoveredUpgrade.reset();
         paused = false;
         timeSinceDeath = core::Seconds{0.0f};
     }
@@ -226,8 +234,10 @@ namespace ui {
         for (const auto& event : game.TakeStrikeEvents()) {
             effects.Add(event);
         }
-        // Événements de progression vidés à chaque image (affichés à l'étape 4)
-        game.TakeSkillEvents();
+        // Événements de progression : nouveaux rangs, brûlures, étourdissements, reculs, PV rendus
+        for (const auto& event : game.TakeSkillEvents()) {
+            effects.AddSkillEvent(event);
+        }
         effects.Update(elapsed);
         if (game.GetState() == core::GameState::GameOver) {
             timeSinceDeath += elapsed;
@@ -276,7 +286,7 @@ namespace ui {
             }
             return;
         }
-        DrawAttackBar(game.GetPlayer(), selectedAttack);
+        DrawAttackBar(game.GetPlayer(), selectedAttack, effects);
         if (game.IsOnOpenExit()) {
             DrawDescendButton(game.GetLevel() + 1, hoveredDescend);
         }
@@ -296,8 +306,11 @@ namespace ui {
         } else if (paused) {
             DrawPauseMenu(hoveredPauseButton);
         } else if (const auto& offer = game.GetUpgradeOffer()) {
-            // Index fourni par core::Game : toujours une attaque du joueur
-            DrawUpgradeMenu(*offer, game.GetPlayer().GetAttacks()[offer->attackIndex].name);
+            // Index fourni par core::Game : toujours une attaque du joueur. Rang du choix en cours :
+            // si deux rangs sont gagnés d'un coup, le premier choix est celui du rang le plus bas.
+            const auto& skill = game.GetPlayer().GetSkills()[offer->attackIndex];
+            DrawUpgradeMenu(*offer, game.GetPlayer().GetAttacks()[offer->attackIndex].name,
+                            skill.GetRank() - skill.PendingChoices() + 1, hoveredUpgrade);
         }
     }
 

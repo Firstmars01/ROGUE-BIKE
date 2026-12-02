@@ -4,6 +4,8 @@ import std;
 
 module ui.effects;
 
+import core.skills;
+
 namespace ui {
 
     namespace {
@@ -39,6 +41,30 @@ namespace ui {
         constexpr float flameLift{8.0f};
         // Hauteur de départ des chiffres de dégâts au-dessus de la case
         constexpr float damageTextHeight{30.0f};
+
+        // Effets des événements de progression
+        constexpr core::Seconds stunRingDuration{0.45f};
+        // Flamme d'une tranche de brûlure : elle dure jusqu'à la tranche suivante
+        constexpr core::Seconds burnFlameDuration{core::burnDuration / static_cast<float>(core::burnTicks)};
+
+        // Indique si un effet qui clignote (phases de period) est allumé à cette image : apparu, pas terminé,
+        // et dans une phase paire
+        bool IsLit(const Lifetime& time, const core::Seconds period) noexcept {
+            return HasStarted(time) && !IsOver(time) && static_cast<int>(LocalTime(time) / period) % 2 == 0;
+        }
+
+        // Renvoie le type de texte des dégâts reçus par target
+        TextKind DamageKindFor(const core::HitTarget target) noexcept {
+            switch (target) {
+                case core::HitTarget::Player:
+                    return TextKind::PlayerDamage;
+                case core::HitTarget::Civilian:
+                    return TextKind::CivilianDamage;
+                case core::HitTarget::Hostile:
+                    break;
+            }
+            return TextKind::HostileDamage;
+        }
 
         // Objet lancé par une attaque : son sprite et la durée de son vol
         struct Throw {
@@ -158,35 +184,71 @@ namespace ui {
         }
         const auto age = [elapsed](auto& effect) { effect.time.age += elapsed; };
         std::ranges::for_each(particles, age);
-        std::ranges::for_each(damageTexts, age);
+        std::ranges::for_each(floatingTexts, age);
         std::ranges::for_each(flashes, age);
+        std::ranges::for_each(attackFlashes, age);
 
         const auto over = [](const auto& effect) { return IsOver(effect.time); };
         std::erase_if(particles, over);
-        std::erase_if(damageTexts, over);
+        std::erase_if(floatingTexts, over);
         std::erase_if(flashes, over);
+        std::erase_if(attackFlashes, over);
     }
 
     void Effects::Clear() noexcept {
         particles.clear();
-        damageTexts.clear();
+        floatingTexts.clear();
         flashes.clear();
+        attackFlashes.clear();
     }
 
     bool Effects::IsFlashing(const core::GridPos position) const {
         return std::ranges::any_of(flashes, [position](const HitFlash& flash) {
-            // Allumé pendant les phases paires
-            return flash.position == position && HasStarted(flash.time) && !IsOver(flash.time)
-                   && static_cast<int>(LocalTime(flash.time) / flashPeriod) % 2 == 0;
+            return flash.position == position && IsLit(flash.time, flashPeriod);
         });
+    }
+
+    bool Effects::IsAttackFlashing(const std::size_t index) const {
+        return std::ranges::any_of(attackFlashes, [index](const AttackFlash& flash) {
+            return flash.attackIndex == index && IsLit(flash.time, rankFlashPeriod);
+        });
+    }
+
+    void Effects::AddSkillEvent(const core::SkillEvent& event) {
+        const auto center = TileCenter(event.position);
+        switch (event.kind) {
+            case core::SkillEventKind::RankUp:
+                AddText(event.position, std::format("Rang {} !", event.amount), TextKind::RankUp,
+                        core::Seconds{0.0f}, rankTextDuration);
+                AddBurst(EffectSprite::Spark, center, 8, 80.0f, 150.0f, core::Seconds{0.0f}, sparkDuration);
+                attackFlashes.push_back(AttackFlash{event.attackIndex, Lifetime{core::Seconds{0.0f}, rankFlashDuration}});
+                break;
+            case core::SkillEventKind::Burn:
+                AddText(event.position, std::format("-{}", event.amount), TextKind::BurnDamage,
+                        core::Seconds{0.0f}, damageTextDuration);
+                AddStill(EffectSprite::Flame, ScreenPos{center.x, center.y - flameLift}, core::Seconds{0.0f}, burnFlameDuration);
+                AddBurst(EffectSprite::Ember, center, 2, 30.0f, -20.0f, core::Seconds{0.0f}, emberDuration);
+                break;
+            case core::SkillEventKind::Stun:
+                AddStill(EffectSprite::Ring, center, core::Seconds{0.0f}, stunRingDuration);
+                AddBurst(EffectSprite::Spark, center, 3, 40.0f, 150.0f, core::Seconds{0.0f}, sparkDuration);
+                break;
+            case core::SkillEventKind::Knockback:
+                AddBurst(EffectSprite::Dust, center, 4, 40.0f, 0.0f, core::Seconds{0.0f}, dustDuration);
+                break;
+            case core::SkillEventKind::Lifesteal:
+                AddText(event.position, std::format("+{}", event.amount), TextKind::Heal,
+                        core::Seconds{0.0f}, damageTextDuration);
+                break;
+        }
     }
 
     const std::vector<Particle>& Effects::GetParticles() const noexcept {
         return particles;
     }
 
-    const std::vector<DamageText>& Effects::GetDamageTexts() const noexcept {
-        return damageTexts;
+    const std::vector<FloatingText>& Effects::GetFloatingTexts() const noexcept {
+        return floatingTexts;
     }
 
     core::Seconds Effects::ImpactDelay(const core::StrikeEvent& event, const core::GridPos tile) noexcept {
@@ -301,11 +363,16 @@ namespace ui {
     void Effects::AddHits(const core::StrikeEvent& event) {
         for (const auto& hit : event.hits) {
             const auto delay = ImpactDelay(event, hit.position);
-            const auto center = TileCenter(hit.position);
-            damageTexts.push_back(DamageText{ScreenPos{center.x, center.y - damageTextHeight}, hit.damage,
-                                             hit.target, Lifetime{delay, damageTextDuration}});
+            AddText(hit.position, std::format("-{}", hit.damage), DamageKindFor(hit.target), delay, damageTextDuration);
             flashes.push_back(HitFlash{hit.position, Lifetime{delay, flashDuration}});
         }
+    }
+
+    void Effects::AddText(const core::GridPos pos, std::string text, const TextKind kind, const core::Seconds delay,
+                          const core::Seconds duration) {
+        const auto center = TileCenter(pos);
+        floatingTexts.push_back(FloatingText{ScreenPos{center.x, center.y - damageTextHeight}, std::move(text), kind,
+                                             Lifetime{delay, duration}});
     }
 
     ScreenPos Effects::TileCenter(const core::GridPos pos) const noexcept {

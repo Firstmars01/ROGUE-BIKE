@@ -34,6 +34,7 @@ namespace ui {
         constexpr int cardNameFontSize{26};
         constexpr int cardTextFontSize{20};
         constexpr int cardAttackFontSize{18};
+        constexpr Rgba cardRankColor{250, 200, 60, 255};
 
         // Boutons Jouer et Quitter, centrés sous les cartes (ordre de StartChoice)
         constexpr std::array<std::string_view, 2> startLabels{"Jouer", "Quitter"};
@@ -52,7 +53,7 @@ namespace ui {
             return CenteredRow(startLabels.size(), startButtonWidth, startButtonHeight, startButtonGap, startButtonsTop);
         }
 
-        // Dessine le texte de la carte box pour player : nom, vitesse, zone, puis ses attaques
+        // Dessine le texte de la carte box pour player : nom, vitesse, zone, ses attaques, puis les seuils des rangs
         void DrawCardText(const ButtonBox& box, const core::Player& player) {
             const auto centerX = box.topLeft.x + box.width / 2.0f;
             const auto top = static_cast<int>(box.topLeft.y);
@@ -67,6 +68,8 @@ namespace ui {
                                    cardAttackFontSize, cardTextColor);
                 line += cardLineHeight;
             }
+            // Seuils de progression des attaques, sous la dernière attaque
+            DrawTextCenteredOn(RankThresholdsLabel(), centerX, line, cardAttackFontSize, cardRankColor);
         }
     }
 
@@ -96,6 +99,14 @@ namespace ui {
 
     std::optional<StartChoice> StartButtonAt(const ScreenPos screen) {
         return ChoiceAt<StartChoice>(StartBoxes(), screen);
+    }
+
+    std::string RankThresholdsLabel() {
+        auto label = std::string{"Rangs :"};
+        for (auto index = std::size_t{0}; index < core::rankThresholds.size(); ++index) {
+            label += std::format("{}{}", index == 0 ? " " : "/", core::rankThresholds[index]);
+        }
+        return label;
     }
 
     std::string_view MoveStyleLabel(const core::MoveStyle style) noexcept {

@@ -53,7 +53,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── Window.ixx / Window.cpp           # ui.window : fenêtre RAII + canevas virtuel 1920x1080
 │   │   ├── Scene.ixx / Scene.cpp             # ui.scene : SceneView et tables par case d'une image (sans raylib)
 │   │   ├── Renderer.ixx / Renderer.cpp       # ui.renderer : sprites (RAII), ordre du peintre, repères, surcouches
-│   │   ├── Hud.ixx / Hud.cpp                 # ui.hud : barre des attaques (boutons, cooldowns)
+│   │   ├── Hud.ixx / Hud.cpp                 # ui.hud : barre des attaques (boutons, cooldowns, rangs, progression)
 │   │   └── Application.ixx / Application.cpp # ui.application : boucle, entrées, affichage d'une core::Game
 │   └── main.cpp            # Point d'entrée : crée l'application et la lance
 └── tests/                  # Tests unitaires Catch2 (logique du jeu + projection isométrique)
@@ -69,6 +69,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
     ├── EffectsTests.cpp
     ├── DeathScreenTests.cpp
     ├── UpgradeMenuTests.cpp
+    ├── HudTests.cpp
     ├── WidgetsTests.cpp
     ├── SceneTests.cpp
     ├── WanderTests.cpp
@@ -126,7 +127,7 @@ python tools/GenerateSprites.py
 | Écran de mort : `Entrée` ou bouton « Rejouer » | Nouvelle partie à l'étage 1 avec le même personnage |
 | Écran de mort : `M` ou bouton « Menu » | Revient au menu de démarrage (choix du personnage) |
 | Écran de mort : bouton « Quitter » | Quitte le jeu |
-| Nouveau rang d'une attaque : `1`, `2` ou `3` | Choisit l'un des bonus proposés (partie figée jusqu'au choix) |
+| Nouveau rang d'une attaque : clic sur une carte, ou `1`, `2`, `3` | Choisit l'un des bonus proposés (partie figée jusqu'au choix) |
 | `Échap` pendant la partie | Ouvre le menu de pause (partie figée) |
 | Pause : `Échap` ou bouton « Continuer » | Reprend la partie |
 | Pause : bouton « Menu » | Abandonne la partie et revient au menu de démarrage |
@@ -232,6 +233,8 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 - 3 rangs, à 100, 300 et 700 dégâts cumulés. À chaque rang gagné, la partie se fige et 3 bonus tirés au hasard sont proposés ; on en choisit un avec `1`, `2` ou `3`. Si plusieurs rangs sont gagnés d'un coup, les choix s'enchaînent.
 - La progression est conservée d'un étage à l'autre et repart de zéro sur une nouvelle partie (mort, « Rejouer » ou retour au menu).
 - Le jeu utilise toujours l'attaque améliorée (`Player::GetEffectiveAttack`) : cases visables, zone, dégâts, recharge, immobilisation, barre d'attaques.
+- Écran de choix (`ui.upgradeMenu`) : voile, « NOUVEAU RANG », nom de l'attaque et rang, puis une carte par bonus (nom et valeur, courte description). La carte survolée s'éclaircit ; un clic ou la touche indiquée la choisit.
+- Barre d'attaques (`ui.hud`) : chaque bouton affiche « Rang N/3 » et une barre dorée qui se remplit vers le rang suivant (pleine au rang 3).
 
 | Bonus | Effet | Plafond / condition |
 |---|---|---|
@@ -264,7 +267,8 @@ Chaque bonus ne peut être pris qu'une fois par attaque. Les effets spéciaux ne
 | Batte | Choc au sol et poussière, propagés depuis le voyou | environ 0,5 s |
 | Onde de choc (boss) | Onde orange sur chaque case et poussière, propagées depuis le boss | environ 0,8 s |
 
-- Chaque entité touchée clignote en rouge (0,3 s) et un chiffre de dégâts monte au-dessus d'elle en s'effaçant : jaune sur un adversaire, rouge sur le joueur, bleu clair sur un civil. Il apparaît quand l'effet atteint sa case (arrivée du cocktail, passage de l'onde).
+- Chaque entité touchée clignote en rouge (0,3 s) et un chiffre de dégâts monte au-dessus d'elle en s'effaçant : jaune sur un adversaire, rouge sur le joueur, bleu clair sur un civil.
+- Progression (`Effects::AddSkillEvent`) : « Rang N ! » doré au-dessus du joueur avec des étincelles, et le bouton de l'attaque clignote (1,2 s) ; chaque tranche de brûlure affiche un chiffre orange, une flamme et des braises sur l'adversaire ; un étourdissement fait un anneau et des étincelles ; un recul soulève de la poussière ; les PV rendus montent en vert (« +6 »). Il apparaît quand l'effet atteint sa case (arrivée du cocktail, passage de l'onde).
 - Sprites `fx_*.png` générés par `tools/GenerateSprites.py`. Particules : trajectoire calculée (`départ + vitesse × t + gravité × t² / 2`), taille et opacité selon l'avancement ; fonctions `constexpr` testées sans raylib.
 - Un objet lancé (`ProjectileOf`) retombe exactement au centre de la case visée, et l'effet d'arrivée attend la fin du vol (vérifié par les tests pour les 21 attaques).
 - Les effets sont purement visuels : les dégâts sont appliqués par `core` au moment de la frappe.
@@ -272,8 +276,8 @@ Chaque bonus ne peut être pris qu'une fois par attaque. Les effets spéciaux ne
 ### Menu de démarrage (module `ui.startMenu`)
 
 - Au lancement, le premier quartier est affiché figé et assombri, avec le titre « ROGUE BIKE », le sous-titre « Survivre au quartier », « Choisis ton personnage », une carte par personnage et le bouton « Jouer ».
-- Chaque carte montre le sprite du personnage (agrandi 4 fois), son nom, sa vitesse, sa forme de zone et ses 3 attaques avec leurs dégâts, lus à travers `Player&`. La carte choisie a une bordure jaune épaisse, la carte survolée s'éclaircit ; le motard est présélectionné.
-- La partie ne démarre qu'au clic sur « Jouer », avec le personnage choisi : rien ne bouge avant. Le bouton « Quitter », à côté de « Jouer », ferme le jeu (Échap ne fait rien dans ce menu). Le choix est conservé pour « Rejouer », « Nouveau quartier » et `R`.
+- Chaque carte montre le sprite du personnage (agrandi 4 fois), son nom, sa vitesse, sa forme de zone, ses 3 attaques avec leurs dégâts, lus à travers `Player&`, et les seuils des rangs (« Rangs : 100/300/700 »). La carte choisie a une bordure jaune épaisse, la carte survolée s'éclaircit ; le motard est présélectionné.
+- La partie ne démarre qu'au clic sur « Jouer », avec le personnage choisi : rien ne bouge avant. Le bouton « Quitter », à côté de « Jouer », ferme le jeu (Échap ne fait rien dans ce menu). Le choix est conservé pour « Rejouer ».
 - Le menu et l'écran de mort partagent le module `ui.widgets` (voile, texte centré avec ombre, rangée de boutons centrée) : même style de boutons, pas de code dupliqué.
 
 ### Menu de pause (module `ui.pauseMenu`)
@@ -304,7 +308,7 @@ raylib ne dessine que depuis le thread principal, et la partie n'est jamais part
 
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `SkillsTests` vérifie la progression des attaques (rangs, choix des bonus, plafonds, bonus proposés sur 50 graines) ; `UpgradeMenuTests` vérifie les textes du choix de bonus ; `GameTests` et `EntitiesTests` vérifient aussi les effets spéciaux (brûlure comptée dans les statistiques et la progression, étourdissement, recul bloqué au bord d'une salle, vol de vie borné), les dégâts crédités, la partie figée pendant le choix, les choix enchaînés et la progression reprise d'un étage à l'autre ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `SkillsTests` vérifie la progression des attaques (rangs, choix des bonus, plafonds, bonus proposés sur 50 graines) ; `UpgradeMenuTests` vérifie les textes et les cartes du choix de bonus ; `HudTests` vérifie le rang et la barre de progression des boutons ; `EffectsTests` vérifie aussi les effets de progression (« Rang N ! », clignotement du bouton, brûlure, PV rendus, étourdissement, recul) ; `GameTests` et `EntitiesTests` vérifient aussi les effets spéciaux (brûlure comptée dans les statistiques et la progression, étourdissement, recul bloqué au bord d'une salle, vol de vie borné), les dégâts crédités, la partie figée pendant le choix, les choix enchaînés et la progression reprise d'un étage à l'autre ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
 
 ## Conventions de code
 
