@@ -16,6 +16,11 @@ namespace core {
             });
         }
 
+        // Renvoie -1, 0 ou 1 selon le signe de value
+        int Sign(const int value) noexcept {
+            return (value > 0 ? 1 : 0) - (value < 0 ? 1 : 0);
+        }
+
         // Renvoie la forme de hostile relative à sa position (1 case, ou 2x2 pour le boss)
         std::vector<GridPos> FootprintOf(const Hostile& hostile) {
             const auto origin = hostile.GetPosition();
@@ -60,10 +65,16 @@ namespace core {
         player->Update(elapsed);
         ActivateHostilesInPlayerRoom();
         ForEachHostile([this, elapsed](Hostile& hostile) { UpdateHostile(hostile, elapsed); });
+        const auto rankGained = ApplyBurns(elapsed);
         UpdateCivilians(elapsed);
         RemoveDead();
         if (!player->IsAlive()) {
             state = GameState::GameOver;
+            return;
+        }
+        // Un rang gagné par la brûlure ouvre le choix une fois l'image terminée
+        if (rankGained) {
+            OpenNextUpgrade();
         }
     }
 
@@ -81,27 +92,30 @@ namespace core {
 
         // Zone non vide : l'index a été vérifié par AttackArea, l'attaque améliorée existe
         const auto attack = *player->GetEffectiveAttack(attackIndex);
+        const auto skill = player->GetSkills()[attackIndex];   // copie : bonus de l'attaque au moment du coup
         auto event = StrikeEvent{attack, player->GetPosition(), target, area, {}};
 
-        // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone)
+        // Dégâts sur chaque adversaire touché (une seule fois, même s'il occupe plusieurs cases de la zone),
+        // puis effets spéciaux de l'attaque sur les survivants
         auto dealt = 0;
-        ForEachHostile([&area, &attack, &event, &dealt](Hostile& hostile) {
+        ForEachHostile([this, &area, &attack, &skill, &event, &dealt, attackIndex](Hostile& hostile) {
             if (IsHit(hostile, area)) {
-                // PV réellement retirés (un adversaire presque mort perd moins que les dégâts de l'attaque)
-                const auto healthBefore = hostile.GetHealth();
-                hostile.TakeDamage(attack.damage);
-                dealt += healthBefore - hostile.GetHealth();
+                const auto taken = DealDamage(hostile, attack.damage);
+                dealt += taken;
                 hostile.Activate();
                 event.hits.push_back(Hit{hostile.GetPosition(), attack.damage, HitTarget::Hostile});
+                ApplyHitEffects(hostile, skill, attackIndex, taken);
             }
         });
-        stats.damageDealt += dealt;
         player->Heal(StrikeCivilians(area, attack.damage, event.hits) * civilianKillHeal);
+        if (skill.Has(SkillBonus::Lifesteal)) {
+            StealLife(dealt);
+        }
         strikeEvents.push_back(std::move(event));
         RemoveDead();
 
         // Progression : seuls les PV retirés aux adversaires comptent (pas les civils)
-        if (player->AddSkillDamage(attackIndex, dealt) > 0) {
+        if (CreditSkill(attackIndex, dealt)) {
             OpenNextUpgrade();
         }
         return true;
@@ -209,6 +223,85 @@ namespace core {
 
     std::vector<StrikeEvent> Game::TakeStrikeEvents() {
         return std::exchange(strikeEvents, {});
+    }
+
+    std::vector<SkillEvent> Game::TakeSkillEvents() {
+        return std::exchange(skillEvents, {});
+    }
+
+    int Game::DealDamage(Hostile& hostile, const int amount) {
+        // PV réellement retirés (un adversaire presque mort perd moins que amount)
+        const auto healthBefore = hostile.GetHealth();
+        hostile.TakeDamage(amount);
+        const auto taken = healthBefore - hostile.GetHealth();
+        stats.damageDealt += taken;
+        return taken;
+    }
+
+    bool Game::CreditSkill(const std::size_t attackIndex, const int dealt) {
+        if (player->AddSkillDamage(attackIndex, dealt) <= 0) {
+            return false;
+        }
+        const auto rank = player->GetSkills()[attackIndex].GetRank();
+        skillEvents.push_back(SkillEvent{SkillEventKind::RankUp, player->GetPosition(), rank, attackIndex});
+        return true;
+    }
+
+    void Game::ApplyHitEffects(Hostile& hostile, const SkillProgress& skill, const std::size_t attackIndex,
+                               const int taken) {
+        if (!hostile.IsAlive()) {
+            return;
+        }
+        if (skill.Has(SkillBonus::Burn)) {
+            hostile.Ignite(BurnDamageFor(taken), attackIndex);
+        }
+        if (skill.Has(SkillBonus::Stun)) {
+            hostile.Delay(stunDelay);
+            skillEvents.push_back(SkillEvent{SkillEventKind::Stun, hostile.GetPosition(), 0, attackIndex});
+        }
+        if (skill.Has(SkillBonus::Knockback)) {
+            Knockback(hostile, attackIndex);
+        }
+    }
+
+    void Game::StealLife(const int dealt) {
+        const auto healthBefore = player->GetHealth();
+        player->Heal(LifestealFor(dealt));
+        const auto healed = player->GetHealth() - healthBefore;
+        if (healed > 0) {
+            skillEvents.push_back(SkillEvent{SkillEventKind::Lifesteal, player->GetPosition(), healed, 0});
+        }
+    }
+
+    void Game::Knockback(Hostile& hostile, const std::size_t attackIndex) {
+        // Une case plus loin du joueur, dans l'axe joueur -> adversaire (diagonales comprises)
+        const auto from = hostile.GetPosition();
+        const auto playerPos = player->GetPosition();
+        const auto to = GridPos{from.x + Sign(from.x - playerPos.x), from.y + Sign(from.y - playerPos.y)};
+        if (to != from && CanStandAt(hostile, to)) {
+            hostile.SetPosition(to);
+            skillEvents.push_back(SkillEvent{SkillEventKind::Knockback, to, 0, attackIndex});
+        }
+    }
+
+    bool Game::CanStandAt(const Hostile& hostile, const GridPos target) const {
+        // Même règle que les sauts : toutes ses cases sur un sol libre de sa salle
+        const auto room = RoomOf(hostile.GetPosition());
+        return room && JumpScore(FootprintOf(hostile), target, dungeon.rooms[*room], TilesTakenByOthers(hostile), 0);
+    }
+
+    bool Game::ApplyBurns(const Seconds elapsed) {
+        auto rankGained = false;
+        ForEachHostile([this, elapsed, &rankGained](Hostile& hostile) {
+            const auto due = hostile.AdvanceBurn(elapsed);
+            if (due <= 0 || !hostile.IsAlive()) {
+                return;
+            }
+            const auto taken = DealDamage(hostile, due);
+            skillEvents.push_back(SkillEvent{SkillEventKind::Burn, hostile.GetPosition(), taken, hostile.GetBurnSource()});
+            rankGained = CreditSkill(hostile.GetBurnSource(), taken) || rankGained;
+        });
+        return rankGained;
     }
 
     const std::optional<UpgradeOffer>& Game::GetUpgradeOffer() const noexcept {

@@ -226,6 +226,8 @@ namespace ui {
         for (const auto& event : game.TakeStrikeEvents()) {
             effects.Add(event);
         }
+        // Événements de progression vidés à chaque image (affichés à l'étape 4)
+        game.TakeSkillEvents();
         effects.Update(elapsed);
         if (game.GetState() == core::GameState::GameOver) {
             timeSinceDeath += elapsed;

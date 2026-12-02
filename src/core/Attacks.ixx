@@ -117,6 +117,9 @@ export namespace core {
         // Relance le compte à rebours pour duration (une durée négative le rend prêt)
         void Restart(const Seconds duration) noexcept;
 
+        // Ajoute extra au temps restant (une durée négative est ignorée)
+        void Extend(const Seconds extra) noexcept;
+
         // Renvoie le temps restant (0 si prêt)
         Seconds Remaining() const noexcept;
 

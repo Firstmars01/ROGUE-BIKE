@@ -38,6 +38,42 @@ namespace core {
         return false;
     }
 
+    void Burn::Ignite(const int total) noexcept {
+        if (total <= 0) {
+            return;
+        }
+        // Une nouvelle brûlure s'ajoute à la précédente et repart pour toute sa durée
+        damageLeft = std::min(damageLeft + std::min(total, maxBurnDamage), maxBurnDamage);
+        ticksLeft = burnTicks;
+        clock = Seconds{0.0f};
+    }
+
+    int Burn::Advance(const Seconds elapsed) noexcept {
+        if (!IsActive()) {
+            return 0;
+        }
+        clock += std::max(Seconds{0.0f}, elapsed);
+        const auto period = burnDuration / static_cast<float>(burnTicks);
+        auto due = 0;
+        // Au plus burnTicks tours : boucle bornée même pour une très longue durée
+        while (ticksLeft > 0 && clock >= period) {
+            clock -= period;
+            const auto tick = damageLeft / ticksLeft;
+            due += tick;
+            damageLeft -= tick;
+            --ticksLeft;
+        }
+        if (ticksLeft == 0) {
+            damageLeft = 0;
+            clock = Seconds{0.0f};
+        }
+        return due;
+    }
+
+    bool Burn::IsActive() const noexcept {
+        return ticksLeft > 0;
+    }
+
     int SkillProgress::AddDamage(const int amount) noexcept {
         // Cumul borné au dernier seuil : pas de dépassement d'entier, même après une très longue partie
         const auto rankBefore = GetRank();

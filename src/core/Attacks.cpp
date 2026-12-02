@@ -83,6 +83,10 @@ namespace core {
         remaining = std::max(Seconds{0.0f}, duration);
     }
 
+    void Cooldown::Extend(const Seconds extra) noexcept {
+        remaining += std::max(Seconds{0.0f}, extra);
+    }
+
     Seconds Cooldown::Remaining() const noexcept {
         return remaining;
     }

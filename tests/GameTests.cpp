@@ -3,6 +3,7 @@
 #include <catch2/catch_all.hpp>
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <vector>
 
 import core.grid;
@@ -654,4 +655,101 @@ TEST_CASE("La progression reprise d'un etage precedent ameliore les attaques", "
     REQUIRE(game.TryAttack(0, GridPos{11, 2}));
     REQUIRE(game.GetEnemies()[0]->GetHealth() == 82 - 31);                  // voyou de l'étage 2 : 82 PV
     REQUIRE(game.TakeStrikeEvents()[0].attack.damage == 31);
+}
+
+// ----- Effets spéciaux -----
+
+// Renvoie une progression où l'attaque index a les bonus de bonuses (1 à 3), sans choix en attente :
+// son rang est exactement le nombre de bonus
+static Player::Skills SkillsWith(const std::size_t index, const std::vector<SkillBonus>& bonuses) {
+    auto skills = Player::Skills{};
+    skills[index].AddDamage(rankThresholds[bonuses.size() - 1]);
+    for (const auto bonus : bonuses) {
+        skills[index].ApplyBonus(bonus);
+    }
+    return skills;
+}
+
+// Renvoie les événements de progression de type kind
+static std::vector<SkillEvent> EventsOf(const std::vector<SkillEvent>& events, const SkillEventKind kind) {
+    auto found = std::vector<SkillEvent>{};
+    std::ranges::copy_if(events, std::back_inserter(found), [kind](const SkillEvent& event) { return event.kind == kind; });
+    return found;
+}
+
+TEST_CASE("Brulure : 30 % des degats en plus sur 3 s, comptes dans les statistiques et la progression", "[effects]") {
+    auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 1,
+                     CharacterKind::Biker, 1, {}, SkillsWith(0, {SkillBonus::Burn})};
+    REQUIRE(game.GetState() == GameState::Playing);
+    REQUIRE(game.TryAttack(0, GridPos{11, 2}));            // casque : 25, brûlure : 7
+    REQUIRE(game.GetEnemies()[0]->IsBurning());
+    game.Update(burnDuration);
+
+    REQUIRE(game.GetEnemies()[0]->GetHealth() == 75 - 25 - 7);
+    REQUIRE(game.GetStats().damageDealt == 32);
+    REQUIRE(game.GetPlayer().GetSkills()[0].GetDamage() == rankThresholds[0] + 32);
+    auto burned = 0;
+    for (const auto& event : EventsOf(game.TakeSkillEvents(), SkillEventKind::Burn)) {
+        REQUIRE(event.position == GridPos{11, 2});
+        burned += event.amount;
+    }
+    REQUIRE(burned == 7);
+}
+
+TEST_CASE("Etourdissement : la prochaine frappe de l'adversaire est retardee", "[effects]") {
+    auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 1,
+                     CharacterKind::Biker, 1, {}, SkillsWith(0, {SkillBonus::Stun})};
+    REQUIRE(game.TryAttack(0, GridPos{11, 2}));            // le coup active le voyou (batte : 5 s), puis + 1,5 s
+    REQUIRE(game.GetEnemies()[0]->TimeBeforeStrike().count() == Catch::Approx((batSwing.cooldown + stunDelay).count()));
+    REQUIRE(EventsOf(game.TakeSkillEvents(), SkillEventKind::Stun).size() == 1);
+}
+
+TEST_CASE("Recul : l'adversaire est pousse d'une case loin du joueur, s'il y a la place", "[effects]") {
+    SECTION("Case libre en diagonale") {
+        auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 1,
+                         CharacterKind::Biker, 1, {}, SkillsWith(0, {SkillBonus::Knockback})};
+        REQUIRE(game.TryAttack(0, GridPos{11, 2}));
+        REQUIRE(game.GetEnemies()[0]->GetPosition() == GridPos{12, 3});
+        const auto events = EventsOf(game.TakeSkillEvents(), SkillEventKind::Knockback);
+        REQUIRE(events.size() == 1);
+        REQUIRE(events[0].position == GridPos{12, 3});
+    }
+    SECTION("Bord de la salle : il reste en place") {
+        auto game = Game{MakeArena(GridPos{12, 2}, {EnemySpawn{GridPos{13, 2}, EnemyKind::Heavy}}), 1,
+                         CharacterKind::Biker, 1, {}, SkillsWith(0, {SkillBonus::Knockback})};
+        REQUIRE(game.TryAttack(0, GridPos{13, 2}));        // (14,2) est hors de la salle
+        REQUIRE(game.GetEnemies()[0]->GetPosition() == GridPos{13, 2});
+        REQUIRE(EventsOf(game.TakeSkillEvents(), SkillEventKind::Knockback).empty());
+    }
+}
+
+TEST_CASE("Vol de vie : 15 % des degats reels rendus au joueur, sans depasser son maximum", "[effects]") {
+    auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Heavy}}), 1,
+                     CharacterKind::Biker, 1, {}, SkillsWith(2, {SkillBonus::Lifesteal})};
+    // À 100 PV : rien à rendre
+    REQUIRE(game.TryAttack(2, GridPos{11, 2}));            // cocktail : 40
+    REQUIRE(game.GetPlayer().GetHealth() == 100);
+    REQUIRE(EventsOf(game.TakeSkillEvents(), SkillEventKind::Lifesteal).empty());
+
+    // Le voyou frappe (batte : 25) et saute ; 5 s : le cocktail est rechargé.
+    // Un second cocktail retire les 35 PV restants et en rend 15 %.
+    game.Update(batSwing.cooldown);
+    REQUIRE(game.GetPlayer().GetHealth() == 75);
+    const auto target = game.GetEnemies()[0]->GetPosition();
+    REQUIRE(game.TryAttack(2, target));
+    REQUIRE(game.GetPlayer().GetHealth() == 75 + LifestealFor(35));
+    const auto events = EventsOf(game.TakeSkillEvents(), SkillEventKind::Lifesteal);
+    REQUIRE(events.size() == 1);
+    REQUIRE(events[0].amount == LifestealFor(35));
+}
+
+TEST_CASE("Un nouveau rang est signale par un evenement", "[effects]") {
+    auto game = Game{MakeBossFortress(), 1, CharacterKind::ChopperBiker};
+    REQUIRE(game.TryAttack(2, GridPos{20, 3}));
+    game.Update(fuelCan.cooldown);
+    REQUIRE(game.TryAttack(2, GridPos{20, 3}));            // 140 : rang 1
+    const auto events = EventsOf(game.TakeSkillEvents(), SkillEventKind::RankUp);
+    REQUIRE(events.size() == 1);
+    REQUIRE(events[0].attackIndex == 2);
+    REQUIRE(events[0].amount == 1);
 }

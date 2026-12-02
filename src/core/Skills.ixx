@@ -45,6 +45,8 @@ export namespace core {
     inline constexpr int lockBonusPercent{30};          // Immobilisation -30 %
     inline constexpr int burnPercent{30};               // Brûlure : 30 % des dégâts en plus...
     inline constexpr Seconds burnDuration{3.0f};        // ... répartis sur 3 s
+    inline constexpr int burnTicks{6};                  // ... en 6 tranches (une toutes les 0,5 s)
+    inline constexpr int maxBurnDamage{10000};          // Garde-fou : dégâts de brûlure en attente
     inline constexpr Seconds stunDelay{1.5f};           // Compteur de frappe retardé de 1,5 s
     inline constexpr int lifestealPercent{15};          // 15 % des dégâts rendus en PV
 
@@ -76,6 +78,25 @@ export namespace core {
     // maximal), pas de portée pour une attaque centrée sur l'attaquant (ni au-delà de la portée maximale),
     // pas de recharge sous le minimum, pas d'immobilisation à réduire si elle est nulle
     bool IsApplicable(const SkillBonus bonus, const Attack& attack) noexcept;
+
+    // Brûlure d'un adversaire : dégâts en attente, retirés en burnTicks tranches réparties sur burnDuration
+    class Burn {
+    public:
+        // Ajoute total dégâts à la brûlure et la relance pour burnDuration (total <= 0 : sans effet)
+        void Ignite(const int total) noexcept;
+
+        // Fait avancer la brûlure de elapsed (durée négative ignorée) et renvoie les dégâts des tranches écoulées.
+        // La dernière tranche reprend le reste : la somme des tranches est exactement le total.
+        int Advance(const Seconds elapsed) noexcept;
+
+        // Indique s'il reste des tranches à retirer
+        bool IsActive() const noexcept;
+
+    private:
+        int damageLeft{0};
+        int ticksLeft{0};
+        Seconds clock{0.0f};   // Temps écoulé depuis la dernière tranche
+    };
 
     // Progression d'une attaque : dégâts cumulés, rang et bonus choisis
     class SkillProgress {

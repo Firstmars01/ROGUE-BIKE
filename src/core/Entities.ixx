@@ -189,6 +189,22 @@ export namespace core {
         // Renvoie le temps restant avant la prochaine frappe
         Seconds TimeBeforeStrike() const noexcept;
 
+        // Étourdissement : retarde la prochaine frappe de delay si l'adversaire est actif (durée négative ignorée)
+        void Delay(const Seconds delay) noexcept;
+
+        // Met le feu à l'adversaire : total PV retirés par tranches (voir core::Burn) ;
+        // source : index de l'attaque du joueur à qui ces dégâts sont crédités
+        void Ignite(const int total, const std::size_t source) noexcept;
+
+        // Fait avancer la brûlure de elapsed et renvoie les PV à retirer maintenant (0 s'il ne brûle pas)
+        int AdvanceBurn(const Seconds elapsed) noexcept;
+
+        // Indique si l'adversaire brûle
+        bool IsBurning() const noexcept;
+
+        // Renvoie l'index de l'attaque du joueur à l'origine de la brûlure
+        std::size_t GetBurnSource() const noexcept;
+
         // Renvoie les cases occupées (une seule par défaut)
         virtual std::vector<GridPos> OccupiedTiles() const;
 
@@ -202,6 +218,8 @@ export namespace core {
         int preferredDistance;
         Cooldown countdown{};
         bool active{false};
+        Burn burn{};
+        std::size_t burnSource{0};
     };
 
     // Type d'ennemi, tiré au hasard à la génération

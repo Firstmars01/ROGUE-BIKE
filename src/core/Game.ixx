@@ -62,6 +62,23 @@ export namespace core {
         std::vector<Hit> hits;         // Entités qui ont perdu des PV
     };
 
+    // Événement de la progression des attaques (données pour les effets visuels de l'interface)
+    enum class SkillEventKind {
+        RankUp,      // Une attaque a gagné un rang (amount : nouveau rang ; position : joueur)
+        Burn,        // Tranche de brûlure (amount : PV retirés ; position : adversaire)
+        Stun,        // Adversaire étourdi (position : adversaire)
+        Knockback,   // Adversaire repoussé (position : sa nouvelle case)
+        Lifesteal    // PV rendus au joueur (amount : PV rendus ; position : joueur)
+    };
+
+    // Événement de progression : type, case concernée, valeur et attaque du joueur à l'origine
+    struct SkillEvent {
+        SkillEventKind kind{SkillEventKind::RankUp};
+        GridPos position{};
+        int amount{0};
+        std::size_t attackIndex{0};
+    };
+
     // Partie : possède l'étage, le joueur, les ennemis et le boss
     class Game {
     public:
@@ -88,7 +105,8 @@ export namespace core {
              const int level = 1, const GameStats& carriedStats = {}, const Player::Skills& carriedSkills = {});
 
         // Fait avancer la partie de elapsed : temps de survie, minuteries du joueur, activation des adversaires
-        // de la salle du joueur, frappes des adversaires prêts, pas des civils, retrait des morts, fin de partie
+        // de la salle du joueur, frappes des adversaires prêts, brûlures, pas des civils, retrait des morts,
+        // fin de partie, puis choix d'un bonus si la brûlure a fait gagner un rang
         void Update(const Seconds elapsed);
 
         // Déplace le joueur sur target (portée, murs, obstacles ; délai entre deux déplacements en combat).
@@ -159,6 +177,10 @@ export namespace core {
         // (à appeler à chaque image pour que la liste ne grossisse pas)
         std::vector<StrikeEvent> TakeStrikeEvents();
 
+        // Renvoie les événements de progression survenus depuis le dernier appel et vide la liste
+        // (à appeler à chaque image pour que la liste ne grossisse pas)
+        std::vector<SkillEvent> TakeSkillEvents();
+
         // Renvoie le choix de bonus en attente (état ChoosingUpgrade), ou std::nullopt
         const std::optional<UpgradeOffer>& GetUpgradeOffer() const noexcept;
 
@@ -167,6 +189,29 @@ export namespace core {
         bool ChooseUpgrade(const std::size_t choice);
 
     private:
+        // Retire amount PV à hostile ; renvoie les PV réellement retirés (comptés dans les statistiques)
+        int DealDamage(Hostile& hostile, const int amount);
+
+        // Crédite dealt PV à l'attaque attackIndex et signale un nouveau rang. Renvoie true si un rang est gagné.
+        bool CreditSkill(const std::size_t attackIndex, const int dealt);
+
+        // Applique les effets spéciaux de skill (brûlure, étourdissement, recul) à hostile, s'il a survécu
+        // à un coup de l'attaque attackIndex qui lui a retiré taken PV
+        void ApplyHitEffects(Hostile& hostile, const SkillProgress& skill, const std::size_t attackIndex, const int taken);
+
+        // Vol de vie : rend au joueur LifestealFor(dealt) PV (bornés à son maximum) et le signale
+        void StealLife(const int dealt);
+
+        // Recul : pousse hostile d'une case loin du joueur si toutes ses cases y tiennent (sinon il reste en place)
+        void Knockback(Hostile& hostile, const std::size_t attackIndex);
+
+        // Indique si hostile peut se tenir en target : sol libre de sa salle (même règle que les sauts)
+        bool CanStandAt(const Hostile& hostile, const GridPos target) const;
+
+        // Fait avancer la brûlure de chaque adversaire ; ses dégâts comptent dans les statistiques et font
+        // progresser l'attaque à l'origine. Renvoie true si un rang est gagné.
+        bool ApplyBurns(const Seconds elapsed);
+
         // Ouvre le choix de la première attaque qui a un rang sans bonus (partie figée),
         // ou reprend la partie s'il n'y en a plus. Sans effet une fois la partie perdue.
         void OpenNextUpgrade();
@@ -235,6 +280,7 @@ export namespace core {
         std::mt19937 random;
         std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface
         std::optional<UpgradeOffer> upgradeOffer;         // Choix de bonus en attente
+        std::vector<SkillEvent> skillEvents;              // Événements de progression pas encore lus par l'interface
         GameStats stats;
         std::vector<GridPos> pendingSteps;                // Cases des civils qui attendent une réponse du thread
         std::unique_ptr<WanderWorker> wanderWorker;       // Thread des pas des civils (unique_ptr : Game reste déplaçable)

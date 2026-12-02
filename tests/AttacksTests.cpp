@@ -119,3 +119,12 @@ TEST_CASE("Caracteristiques des attaques prevues", "[attacks]") {
     REQUIRE(knifeStab.damage < batSwing.damage);
     REQUIRE(shockwave.radius == 3);
 }
+
+TEST_CASE("Extend ajoute du temps au compte a rebours, jamais une duree negative", "[cooldown]") {
+    auto cooldown = Cooldown{};
+    cooldown.Restart(Seconds{2.0f});
+    cooldown.Extend(Seconds{1.5f});
+    REQUIRE(cooldown.Remaining().count() == Catch::Approx(3.5f));
+    cooldown.Extend(Seconds{-10.0f});
+    REQUIRE(cooldown.Remaining().count() == Catch::Approx(3.5f));
+}

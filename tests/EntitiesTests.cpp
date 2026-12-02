@@ -294,3 +294,23 @@ TEST_CASE("TryUseAttack utilise la recharge et l'immobilisation ameliorees", "[p
     player.Update(Seconds{1.4f});                                          // immobilisation : 2 s - 30 % = 1,4 s
     REQUIRE_FALSE(player.IsLocked());
 }
+
+TEST_CASE("Un adversaire etourdi frappe plus tard, seulement s'il est actif", "[hostile][skills]") {
+    auto enemy = Enemy{GridPos{0, 0}, EnemyKind::Fast};
+    enemy.Delay(stunDelay);                                    // inactif : sans effet
+    enemy.Activate();
+    REQUIRE(enemy.TimeBeforeStrike().count() == Catch::Approx(knifeStab.cooldown.count()));
+    enemy.Delay(stunDelay);
+    REQUIRE(enemy.TimeBeforeStrike().count() == Catch::Approx((knifeStab.cooldown + stunDelay).count()));
+}
+
+TEST_CASE("Un adversaire en feu renvoie les degats de brulure et retient l'attaque responsable", "[hostile][skills]") {
+    auto enemy = Enemy{GridPos{0, 0}, EnemyKind::Heavy};
+    REQUIRE_FALSE(enemy.IsBurning());
+    enemy.Ignite(12, 2);
+    REQUIRE(enemy.IsBurning());
+    REQUIRE(enemy.GetBurnSource() == 2);
+    REQUIRE(enemy.AdvanceBurn(burnDuration) == 12);
+    REQUIRE_FALSE(enemy.IsBurning());
+    REQUIRE(enemy.GetHealth() == Enemy::startHealth);         // les PV sont retirés par la partie
+}

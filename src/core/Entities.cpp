@@ -167,6 +167,29 @@ namespace core {
         return countdown.Remaining();
     }
 
+    void Hostile::Delay(const Seconds delay) noexcept {
+        if (active) {
+            countdown.Extend(delay);
+        }
+    }
+
+    void Hostile::Ignite(const int total, const std::size_t source) noexcept {
+        burn.Ignite(total);
+        burnSource = source;
+    }
+
+    int Hostile::AdvanceBurn(const Seconds elapsed) noexcept {
+        return burn.Advance(elapsed);
+    }
+
+    bool Hostile::IsBurning() const noexcept {
+        return burn.IsActive();
+    }
+
+    std::size_t Hostile::GetBurnSource() const noexcept {
+        return burnSource;
+    }
+
     std::vector<GridPos> Hostile::OccupiedTiles() const {
         return std::vector<GridPos>{GetPosition()};
     }

@@ -200,3 +200,37 @@ TEST_CASE("DrawOffers renvoie moins de 3 bonus s'il n'en reste pas assez", "[ski
     REQUIRE(std::ranges::count(offers, SkillBonus::Knockback) == 1);
     REQUIRE(std::ranges::count(offers, SkillBonus::Lifesteal) == 1);
 }
+
+TEST_CASE("Burn retire le total en 6 tranches sur 3 s", "[skills][burn]") {
+    auto burn = Burn{};
+    REQUIRE_FALSE(burn.IsActive());
+    burn.Ignite(21);
+    REQUIRE(burn.IsActive());
+    REQUIRE(burn.Advance(Seconds{0.4f}) == 0);       // première tranche à 0,5 s
+    auto total = burn.Advance(Seconds{0.2f});
+    REQUIRE(total == 3);                             // 21 / 6 = 3
+    total += burn.Advance(burnDuration);             // tout le reste d'un coup
+    REQUIRE(total == 21);                            // la somme des tranches est exactement le total
+    REQUIRE_FALSE(burn.IsActive());
+    REQUIRE(burn.Advance(Seconds{10.0f}) == 0);
+}
+
+TEST_CASE("Burn ignore les valeurs invalides et cumule les brulures", "[skills][burn]") {
+    auto burn = Burn{};
+    burn.Ignite(0);
+    burn.Ignite(-5);
+    REQUIRE_FALSE(burn.IsActive());
+
+    burn.Ignite(12);
+    REQUIRE(burn.Advance(Seconds{1.0f}) == 4);        // 2 tranches de 2
+    REQUIRE(burn.Advance(Seconds{-3.0f}) == 0);       // durée négative ignorée
+    burn.Ignite(12);                                 // 8 restants + 12, relancée pour 6 tranches
+    REQUIRE(burn.Advance(burnDuration) == 20);
+}
+
+TEST_CASE("Burn borne les degats en attente", "[skills][burn]") {
+    auto burn = Burn{};
+    burn.Ignite(std::numeric_limits<int>::max());
+    burn.Ignite(std::numeric_limits<int>::max());
+    REQUIRE(burn.Advance(burnDuration) == maxBurnDamage);
+}
