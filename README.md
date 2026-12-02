@@ -33,6 +33,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── Exceptions.ixx / Exceptions.cpp             # core.exceptions : GameException
 │   │   ├── Grid.ixx / Grid.cpp                         # core.grid : GridPos, Direction, TileType, Grid
 │   │   ├── Attacks.ixx / Attacks.cpp                   # core.attacks : Attack, zones d'effet, ligne de vue, Cooldown
+│   │   ├── Skills.ixx / Skills.cpp                     # core.skills : rangs des attaques, bonus, attaque améliorée
 │   │   ├── Pathfinding.ixx / Pathfinding.cpp           # core.pathfinding : zones de déplacement (marche, lignes droites, diagonales, saut)
 │   │   ├── Entities.ixx / Entities.cpp                 # core.entities : Entity -> Player (abstraite), Civilian ; Entity -> Hostile -> Enemy, Boss
 │   │   ├── Characters.ixx / Characters.cpp             # core.characters : PlayableCharacter et les 6 personnages jouables
@@ -58,6 +59,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
     ├── ConfigTests.cpp
     ├── GridTests.cpp
     ├── AttacksTests.cpp
+    ├── SkillsTests.cpp
     ├── PathfindingTests.cpp
     ├── EntitiesTests.cpp
     ├── CharactersTests.cpp
@@ -280,7 +282,7 @@ raylib ne dessine que depuis le thread principal, et la partie n'est jamais part
 
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `SkillsTests` vérifie la progression des attaques (rangs, choix des bonus, plafonds, bonus proposés sur 50 graines) ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
 
 ## Conventions de code
 
