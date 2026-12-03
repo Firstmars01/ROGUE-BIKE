@@ -20,6 +20,7 @@ import ui.deathScreen;
 import ui.startMenu;
 import ui.pauseMenu;
 import ui.upgradeMenu;
+import ui.animation;
 
 export namespace ui {
 
@@ -79,6 +80,9 @@ export namespace ui {
         // Renvoie la graine de l'étage suivant celui de la partie en cours
         std::uint32_t NextLevelSeed() const noexcept;
 
+        // Donne à l'animateur la case réelle de chaque entité (mouvement de chaque type) et oublie les mortes
+        void SyncAnimations();
+
         // Indique si l'écran de mort est affiché (1 s après la mort)
         bool IsDeathScreenShown() const noexcept;
 
@@ -110,6 +114,7 @@ export namespace ui {
         core::DungeonPreloader preloader;                 // Thread qui prépare l'étage suivant
         Renderer renderer;
         Effects effects;                                  // Créé après le renderer (a besoin de son origine)
+        Animator animator;                                // Positions affichées des entités (après le renderer)
         std::optional<core::GridPos> hoveredTile;        // Case praticable sous la souris
         std::optional<std::size_t> hoveredButton;        // Bouton d'attaque sous la souris
         bool hoveredDescend{false};                      // Bouton Descendre sous la souris

@@ -17,6 +17,16 @@ namespace core {
         }
     }
 
+    EntityId Entity::GetId() const noexcept {
+        return id;
+    }
+
+    void Entity::AssignId(const EntityId id) noexcept {
+        if (this->id == 0) {
+            this->id = id;
+        }
+    }
+
     GridPos Entity::GetPosition() const noexcept {
         return position;
     }

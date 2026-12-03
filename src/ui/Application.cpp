@@ -11,6 +11,7 @@ import core.entities;
 import ui.hud;
 import ui.widgets;
 import ui.scene;
+import core.pathfinding;
 
 namespace ui {
 
@@ -33,6 +34,7 @@ namespace ui {
           preloader{core::mapWidth, core::mapHeight},
           renderer{core::mapWidth, core::mapHeight, core::windowWidth, core::windowHeight, SpritesDirectory()},
           effects{renderer.GetOrigin(), core::Game::SeedForLevel(core::firstLevel)},
+          animator{renderer.GetOrigin()},
           roster{MakeRoster()} {
         preloader.Prepare(NextLevelSeed());
     }
@@ -92,11 +94,15 @@ namespace ui {
         if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
             selectedAttack.reset();
         }
+        // Pendant son mouvement affiché, le joueur attend : ni déplacement, ni attaque, ni descente
+        const auto playerMoving = animator.IsMoving(game.GetPlayer().GetId());
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-            if (hoveredDescend) {
-                Descend();
-            } else if (hoveredButton) {
+            if (hoveredButton) {
                 ToggleAttack(*hoveredButton);
+            } else if (playerMoving) {
+                return;
+            } else if (hoveredDescend) {
+                Descend();
             } else if (selectedAttack) {
                 // Attaque validée par core::Game ; on repasse en déplacement si elle est lancée
                 if (const auto target = AttackTarget(); target && game.TryAttack(*selectedAttack, *target)) {
@@ -204,6 +210,7 @@ namespace ui {
         game = core::Game{preloader.Take(seed), seed, character, newLevel, carriedStats, carriedSkills, bossKind};
         preloader.Prepare(NextLevelSeed());
         effects.Clear();
+        animator.Clear();
         hoveredDescend = false;
         selectedAttack.reset();
         hoveredDeathButton.reset();
@@ -227,6 +234,28 @@ namespace ui {
         return core::Game::SeedForLevel(game.GetLevel() + 1);
     }
 
+    void Application::SyncAnimations() {
+        auto alive = std::vector<core::EntityId>{};
+        const auto track = [this, &alive](const core::Entity& entity, const MotionKind kind) {
+            animator.Track(entity.GetId(), entity.GetPosition(), kind);
+            alive.push_back(entity.GetId());
+        };
+        // Joueur : glissement (saut pour le pilote de cross) ; voyous et boss : saut (glissade pour la voiture) ;
+        // civils : glissement
+        const auto& player = game.GetPlayer();
+        track(player, player.GetMoveStyle() == core::MoveStyle::Jump ? MotionKind::Hop : MotionKind::Glide);
+        for (const auto& enemy : game.GetEnemies()) {
+            track(*enemy, MotionKind::Hop);
+        }
+        for (const auto& civilian : game.GetCivilians()) {
+            track(civilian, MotionKind::Glide);
+        }
+        if (const auto& boss = game.GetBoss()) {
+            track(*boss, boss->GetKind() == core::BossKind::Car ? MotionKind::Dash : MotionKind::Hop);
+        }
+        animator.Retain(alive);
+    }
+
     bool Application::IsDeathScreenShown() const noexcept {
         return timeSinceDeath >= deathScreenDelay;
     }
@@ -243,12 +272,18 @@ namespace ui {
         // Événements de progression : nouveaux rangs, brûlures, étourdissements, reculs, PV rendus
         for (const auto& event : game.TakeSkillEvents()) {
             effects.AddSkillEvent(event);
+            if (event.kind == core::SkillEventKind::Knockback) {
+                animator.ExpectDash(event.entity);   // le recul est une glissade, pas un saut
+            }
         }
         // Événements des boss : bandeau à son réveil, soin de la mamie
         for (const auto& event : game.TakeBossEvents()) {
             effects.AddBossEvent(event);
         }
         effects.Update(elapsed);
+        // Mouvements affichés : nouvelles cases de cette image, puis avancement (ils continuent pendant un choix de bonus)
+        SyncAnimations();
+        animator.Update(elapsed);
         if (game.GetState() == core::GameState::GameOver) {
             timeSinceDeath += elapsed;
         }
@@ -288,7 +323,7 @@ namespace ui {
 
         renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), character, game.GetEnemies(), game.GetCivilians(),
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
-                                     hoveredTile, effects});
+                                     hoveredTile, effects, animator});
         if (inStartMenu) {
             DrawStartMenu(roster, static_cast<std::size_t>(character), hoveredCard, hoveredStartButton);
             for (auto index = std::size_t{0}; index < core::allCharacters.size(); ++index) {

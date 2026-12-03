@@ -11,6 +11,7 @@ import core.dungeonGenerator;
 import core.entities;
 import core.bosses;
 import core.game;
+import ui.animation;
 
 namespace ui {
 
@@ -328,38 +329,48 @@ namespace ui {
             DrawText(text.c_str(), x, y, fontSize, color);
         }
 
-        // Dessine occupant sur la case de centre center avec les textures sprites ; origin : centre de la case (0, 0) ;
-        // playerScreenX : abscisse du joueur (les autres entités se tournent vers lui)
+        // Renvoie la position affichée de entity (en mouvement) ; logical : centre de sa case réelle
+        ScreenPos ShownAt(const SceneView& scene, const core::Entity& entity, const ScreenPos logical) {
+            return scene.animator.PositionOf(entity.GetId(), logical);
+        }
+
+        // Dessine occupant, dont la case réelle a pour centre center, à sa position affichée, avec les textures sprites ;
+        // origin : centre de la case (0, 0) ; playerScreenX : abscisse affichée du joueur (les autres se tournent vers lui)
         void DrawOccupant(const SceneView& scene, const Occupant& occupant, const ScreenPos center, const float playerScreenX,
                           const Renderer::Sprites& sprites, const ScreenPos origin) {
             // Orientation : le joueur regarde vers la case visée, les autres vers le joueur
-            const auto facesPlayer = playerScreenX < center.x;
             switch (occupant.kind) {
                 case OccupantKind::Player: {
                     const auto& player = scene.player;
-                    const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < center.x;
-                    DrawCharacter(center, player, sprites.CharacterAt(scene.character), facesLeft,
+                    const auto shown = ShownAt(scene, player, center);
+                    const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < shown.x;
+                    DrawCharacter(shown, player, sprites.CharacterAt(scene.character), facesLeft,
                                   TintAt(scene.effects, player.GetPosition(), player.IsLocked() ? lockedTint : WHITE), playerBar);
                     break;
                 }
                 case OccupantKind::Enemy: {
                     const auto& enemy = *scene.enemies[occupant.index];
+                    const auto shown = ShownAt(scene, enemy, center);
                     const auto& sprite = enemy.GetKind() == core::EnemyKind::Fast ? sprites.fastEnemy : sprites.heavyEnemy;
-                    DrawCharacter(center, enemy, sprite, facesPlayer, TintAt(scene.effects, enemy.GetPosition(), WHITE),
+                    DrawCharacter(shown, enemy, sprite, playerScreenX < shown.x, TintAt(scene.effects, enemy.GetPosition(), WHITE),
                                   enemyBar, CountdownOf(enemy));
                     break;
                 }
                 case OccupantKind::Civilian: {
                     const auto& civilian = scene.civilians[occupant.index];
-                    DrawCharacter(center, civilian, sprites.civilian, facesPlayer,
+                    const auto shown = ShownAt(scene, civilian, center);
+                    DrawCharacter(shown, civilian, sprites.civilian, playerScreenX < shown.x,
                                   TintAt(scene.effects, civilian.GetPosition(), WHITE), civilianBar);
                     break;
                 }
                 case OccupantKind::Boss: {
-                    // Centré sur son carré : milieu de sa première et de sa dernière case (center)
+                    // Centré sur son carré : milieu de sa première et de sa dernière case (center), décalé du mouvement
+                    // de sa première case
                     const auto& boss = *scene.boss;
-                    const auto first = GridToScreen(boss.GetPosition(), origin);
-                    const auto middle = ScreenPos{(first.x + center.x) / 2.0f, (first.y + center.y) / 2.0f};
+                    const auto logicalFirst = GridToScreen(boss.GetPosition(), origin);
+                    const auto first = ShownAt(scene, boss, logicalFirst);
+                    const auto last = ScreenPos{center.x + first.x - logicalFirst.x, center.y + first.y - logicalFirst.y};
+                    const auto middle = ScreenPos{(first.x + last.x) / 2.0f, (first.y + last.y) / 2.0f};
                     const auto& sprite = sprites.BossAt(boss.GetKind());
                     DrawCharacter(middle, boss, sprite, playerScreenX < middle.x,
                                   TintAt(scene.effects, boss.GetPosition(), WHITE), bossBar, CountdownOf(boss));
@@ -429,7 +440,7 @@ namespace ui {
         const auto& dungeon = scene.dungeon;
         const auto& grid = dungeon.grid;
         const auto index = SceneIndex{scene};
-        const auto playerScreenX = GridToScreen(scene.player.GetPosition(), origin).x;
+        const auto playerScreenX = ShownAt(scene, scene.player, GridToScreen(scene.player.GetPosition(), origin)).x;
 
         // Parcours par diagonales (sum = x + y), en gardant y = sum - x dans la grille
         for (auto sum = 0; sum <= grid.GetWidth() + grid.GetHeight() - 2; ++sum) {

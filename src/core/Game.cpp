@@ -52,9 +52,23 @@ namespace core {
         for (const auto& position : this->dungeon.civilianSpawns) {
             civilians.emplace_back(position, Seconds{firstStep(random)});
         }
+        // Un identifiant par entité, dans l'ordre : joueur, ennemis, civils, boss
+        player->AssignId(NextId());
+        for (auto& enemy : enemies) {
+            enemy->AssignId(NextId());
+        }
+        for (auto& civilian : civilians) {
+            civilian.AssignId(NextId());
+        }
+        boss->AssignId(NextId());
+
         // Progression reprise de l'étage précédent (un choix resté en attente est proposé tout de suite)
         player->SetSkills(carriedSkills);
         OpenNextUpgrade();
+    }
+
+    EntityId Game::NextId() noexcept {
+        return nextId++;
     }
 
     void Game::Update(const Seconds elapsed) {
@@ -266,7 +280,7 @@ namespace core {
         }
         if (skill.Has(SkillBonus::Stun)) {
             hostile.Delay(stunDelay);
-            skillEvents.push_back(SkillEvent{SkillEventKind::Stun, hostile.GetPosition(), 0, attackIndex});
+            skillEvents.push_back(SkillEvent{SkillEventKind::Stun, hostile.GetPosition(), 0, attackIndex, hostile.GetId()});
         }
         if (skill.Has(SkillBonus::Knockback)) {
             Knockback(hostile, attackIndex);
@@ -289,7 +303,7 @@ namespace core {
         const auto to = GridPos{from.x + Sign(from.x - playerPos.x), from.y + Sign(from.y - playerPos.y)};
         if (to != from && CanStandAt(hostile, to)) {
             hostile.SetPosition(to);
-            skillEvents.push_back(SkillEvent{SkillEventKind::Knockback, to, 0, attackIndex});
+            skillEvents.push_back(SkillEvent{SkillEventKind::Knockback, to, 0, attackIndex, hostile.GetId()});
         }
     }
 
@@ -307,7 +321,7 @@ namespace core {
                 return;
             }
             const auto taken = DealDamage(hostile, due);
-            skillEvents.push_back(SkillEvent{SkillEventKind::Burn, hostile.GetPosition(), taken, hostile.GetBurnSource()});
+            skillEvents.push_back(SkillEvent{SkillEventKind::Burn, hostile.GetPosition(), taken, hostile.GetBurnSource(), hostile.GetId()});
             rankGained = CreditSkill(hostile.GetBurnSource(), taken) || rankGained;
         });
         return rankGained;

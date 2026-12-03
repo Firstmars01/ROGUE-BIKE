@@ -12,6 +12,7 @@ import core.bosses;
 import core.characters;
 import ui.isoMath;
 import ui.effects;
+import ui.animation;
 import ui.scene;
 
 using namespace core;
@@ -48,8 +49,9 @@ TEST_CASE("SceneIndex range les surcouches, les rues et les entites par case", "
     const auto reachable = std::vector<GridPos>{GridPos{2, 1}};
     const auto none = std::vector<GridPos>{};
     const auto effects = Effects{ScreenPos{}, 1};
+    const auto animator = Animator{ScreenPos{}};
     const auto scene = SceneView{dungeon, player, CharacterKind::Biker, enemies, civilians, boss,
-                                 reachable, none, none, none, GridPos{2, 2}, effects};
+                                 reachable, none, none, none, GridPos{2, 2}, effects, animator};
     const auto index = SceneIndex{scene};
 
     SECTION("Surcouches") {

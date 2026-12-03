@@ -78,6 +78,7 @@ export namespace core {
         GridPos position{};
         int amount{0};
         std::size_t attackIndex{0};
+        EntityId entity{0};          // Adversaire concerné (brûlure, étourdissement, recul ; 0 sinon)
     };
 
     // Événement d'un boss (données pour l'interface)
@@ -237,6 +238,9 @@ export namespace core {
         // ou reprend la partie s'il n'y en a plus. Sans effet une fois la partie perdue.
         void OpenNextUpgrade();
 
+        // Renvoie un nouvel identifiant d'entité (1, 2, 3... ; jamais deux fois le même dans la partie)
+        EntityId NextId() noexcept;
+
         // Appelle action sur chaque adversaire en vie : les ennemis, puis le boss
         void ForEachHostile(const std::function<void(Hostile&)>& action);
 
@@ -313,6 +317,7 @@ export namespace core {
         GameStats stats;
         std::vector<GridPos> pendingSteps;                // Cases des civils qui attendent une réponse du thread
         std::unique_ptr<WanderWorker> wanderWorker;       // Thread des pas des civils (unique_ptr : Game reste déplaçable)
+        EntityId nextId{1};                               // Prochain identifiant d'entité
     };
 
 }

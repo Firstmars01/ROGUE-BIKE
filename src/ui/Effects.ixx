@@ -110,12 +110,6 @@ export namespace ui {
         Lifetime time{};
     };
 
-    // Renvoie l'opacité du bandeau (1 = opaque) : opaque, puis il s'efface sur le dernier quart de sa durée
-    constexpr float BannerOpacity(const Banner& banner) noexcept {
-        const auto progress = Progress(banner.time);
-        return progress < 0.75f ? 1.0f : (1.0f - progress) * 4.0f;
-    }
-
     // Clignotement de l'entité touchée en position
     struct HitFlash {
         core::GridPos position;
@@ -195,6 +189,12 @@ export namespace ui {
     // Renvoie de combien de pixels le texte est monté
     constexpr float RiseOf(const FloatingText& text) noexcept {
         return 18.0f * Progress(text.time);
+    }
+
+    // Renvoie l'opacité du bandeau (1 = opaque) : opaque, puis il s'efface sur le dernier quart de sa durée
+    constexpr float BannerOpacity(const Banner& banner) noexcept {
+        const auto progress = Progress(banner.time);
+        return progress < 0.75f ? 1.0f : (1.0f - progress) * 4.0f;
     }
 
     // Effets en cours : créés à partir des frappes de core::Game, vieillis à chaque image

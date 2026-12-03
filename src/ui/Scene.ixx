@@ -12,6 +12,7 @@ import core.entities;
 import core.bosses;
 import core.characters;
 import ui.effects;
+import ui.animation;
 
 export namespace ui {
 
@@ -29,6 +30,7 @@ export namespace ui {
         const std::vector<core::GridPos>& dangerTiles;      // Frappes imminentes des adversaires (rouge)
         std::optional<core::GridPos> hoveredTile;           // Case praticable sous la souris
         const Effects& effects;                             // Effets des attaques en cours
+        const Animator& animator;                           // Positions affichées des entités (mouvements)
     };
 
     // Un immeuble (32 px) recouvre 2 rangées de cases derrière lui

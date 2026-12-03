@@ -14,10 +14,21 @@ import core.skills;
 
 export namespace core {
 
-    // Entité de la grille : position et points de vie (classe abstraite)
+    // Identifiant d'une entité dans sa partie (0 : pas encore attribué). Il ne change jamais, même quand
+    // l'entité bouge ou que les autres meurent : l'interface s'en sert pour suivre chaque entité (animations).
+    using EntityId = std::uint32_t;
+
+    // Entité de la grille : identifiant, position et points de vie (classe abstraite)
     class Entity {
     public:
         virtual ~Entity() = default;
+
+        // Renvoie l'identifiant de l'entité (0 tant que la partie ne l'a pas attribué)
+        EntityId GetId() const noexcept;
+
+        // Attribue l'identifiant id (appelé par la partie à la création de l'entité). Une seule fois :
+        // un identifiant déjà attribué ne change plus, et 0 est ignoré.
+        void AssignId(const EntityId id) noexcept;
 
         // Renvoie la case occupée
         GridPos GetPosition() const noexcept;
@@ -54,6 +65,7 @@ export namespace core {
         Entity& operator=(Entity&&) = default;
 
     private:
+        EntityId id{0};
         GridPos position{};
         int health{};
         int maxHealth{};

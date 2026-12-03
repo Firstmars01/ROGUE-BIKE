@@ -715,6 +715,7 @@ TEST_CASE("Recul : l'adversaire est pousse d'une case loin du joueur, s'il y a l
         const auto events = EventsOf(game.TakeSkillEvents(), SkillEventKind::Knockback);
         REQUIRE(events.size() == 1);
         REQUIRE(events[0].position == GridPos{12, 3});
+        REQUIRE(events[0].entity == game.GetEnemies()[0]->GetId());   // l'interface sait qui glisse
     }
     SECTION("Bord de la salle : il reste en place") {
         auto game = Game{MakeArena(GridPos{12, 2}, {EnemySpawn{GridPos{13, 2}, EnemyKind::Heavy}}), 1,
@@ -810,4 +811,49 @@ TEST_CASE("Le reveil du boss est signale une seule fois, avec son nom", "[bosses
     REQUIRE(events[0].name == "Mamie a la canne");
     game.Update(Seconds{0.1f});
     REQUIRE(game.TakeBossEvents().empty());           // déjà réveillée : pas de nouvelle annonce
+}
+
+// ----- Identifiants -----
+
+// Renvoie les identifiants de toutes les entités de game : joueur, ennemis, civils, boss
+static std::vector<EntityId> AllIds(const Game& game) {
+    auto ids = std::vector<EntityId>{game.GetPlayer().GetId()};
+    for (const auto& enemy : game.GetEnemies()) {
+        ids.push_back(enemy->GetId());
+    }
+    for (const auto& civilian : game.GetCivilians()) {
+        ids.push_back(civilian.GetId());
+    }
+    if (game.GetBoss()) {
+        ids.push_back(game.GetBoss()->GetId());
+    }
+    return ids;
+}
+
+TEST_CASE("Chaque entite d'une partie a un identifiant unique, jamais 0", "[game][ids]") {
+    const auto seed = GENERATE(range(0u, 50u));
+    const auto game = Game{DungeonGenerator{seed}.Generate(60, 45), seed};
+    auto ids = AllIds(game);
+    REQUIRE(std::ranges::find(ids, EntityId{0}) == ids.end());
+    std::ranges::sort(ids);
+    REQUIRE(std::ranges::adjacent_find(ids) == ids.end());
+}
+
+TEST_CASE("Les identifiants suivent les entites quand elles bougent ou que d'autres meurent", "[game][ids]") {
+    // Deux voyous ; le premier meurt, le second garde son identifiant
+    auto game = Game{MakeArena(GridPos{10, 1}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Fast},
+                                                EnemySpawn{GridPos{13, 5}, EnemyKind::Heavy}},
+                               {GridPos{9, 4}}), 1, CharacterKind::GangMember};
+    const auto survivorId = game.GetEnemies()[1]->GetId();
+    const auto civilianId = game.GetCivilians()[0].GetId();
+    REQUIRE(game.TryAttack(0, GridPos{11, 2}));   // poing américain : 35
+    game.Update(brassKnuckles.cooldown);
+    REQUIRE(game.TryAttack(0, GridPos{11, 2}));   // 70 : le voyou rapide (75 PV) survit encore...
+    game.Update(brassKnuckles.cooldown);
+    REQUIRE(game.TryAttack(0, GridPos{11, 2}));   // ... puis meurt
+    game.SyncCivilianSteps();
+
+    REQUIRE(game.GetEnemies().size() == 1);
+    REQUIRE(game.GetEnemies()[0]->GetId() == survivorId);
+    REQUIRE(game.GetCivilians()[0].GetId() == civilianId);
 }

@@ -314,3 +314,16 @@ TEST_CASE("Un adversaire en feu renvoie les degats de brulure et retient l'attaq
     REQUIRE(enemy.AdvanceBurn(burnDuration) == 0);            // brûlure terminée
     REQUIRE(enemy.GetHealth() == Enemy::startHealth);         // les PV sont retirés par la partie
 }
+
+// ----- Identifiants -----
+
+TEST_CASE("Un identifiant s'attribue une seule fois, et jamais 0", "[entities][ids]") {
+    auto enemy = Enemy{GridPos{0, 0}, EnemyKind::Fast};
+    REQUIRE(enemy.GetId() == 0);                  // pas encore attribué
+    enemy.AssignId(0);
+    REQUIRE(enemy.GetId() == 0);                  // 0 ignoré
+    enemy.AssignId(7);
+    REQUIRE(enemy.GetId() == 7);
+    enemy.AssignId(9);
+    REQUIRE(enemy.GetId() == 7);                  // ne change plus
+}
