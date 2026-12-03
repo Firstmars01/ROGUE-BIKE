@@ -121,12 +121,6 @@ export namespace core {
         // En deuxième phase, passe d'un tir à l'autre
         void AfterStrike(const bool hitPlayer) noexcept override;
 
-        // Renvoie la case verrouillée
-        GridPos GetAimedTile() const noexcept;
-
-        // Indique si la prochaine frappe est un tir en croix
-        bool IsCrossShotNext() const noexcept;
-
     private:
         GridPos aimedTile{};
         bool crossShotNext{false};
@@ -194,9 +188,6 @@ export namespace core {
 
         // Retient qu'une charge vient d'avoir lieu
         void AfterStrike(const bool hitPlayer) noexcept override;
-
-        // Renvoie le pas de la prochaine charge (dx, dy entre -1 et 1)
-        GridPos GetChargeStep() const noexcept;
 
         // Indique si la voiture est étourdie contre le mur (début du compteur qui suit une charge)
         bool IsDazed() const noexcept override;

@@ -225,8 +225,7 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
 | Voiture | Charge | en ligne droite vers la case où était le joueur quand son compteur a démarré (8 directions) | toutes les cases traversées, jusqu'au bord de sa salle, un mur, la sortie ou un autre adversaire | 60 | 5 s (3,5 s en deuxième phase), + 1,5 s d'étourdissement contre le mur | - |
 
 - Joueur : chaque attaque a son propre cooldown ; après une attaque, il est immobilisé (colonne Immobilisation). En combat, deux déplacements sont espacés d'au moins 0,6 s.
-- Chaque adversaire frappe à travers son patron (`Hostile::StrikeArea`, `StrikeDamage`, `OnCountdownStart`, `AfterStrike`) : les voyous et le chef de gang frappent la zone de leur attaque autour d'eux ; le policier et la mamie ont leur propre patron (voir les tableaux). Un boss passe en deuxième phase sous la moitié de ses PV : le policier alterne alors tir visé et tir en croix, la mamie se soigne de 10 % de ses PV maximum tous les 4 coups, le chef de gang et la voiture frappent plus souvent.
-- Voiture : elle est alignée sur le joueur quand il est dans la bande de ses 2 lignes ou de ses 2 colonnes (charge droite), sinon elle charge en diagonale ; en diagonale, elle ne passe jamais entre deux coins de mur. Elle traverse le joueur (et le touche) mais ne s'arrête jamais sur lui ; elle ne saute pas : elle finit sa charge contre l'obstacle, étourdie 1,5 s.
+- Chaque adversaire frappe à travers son patron (`Hostile::StrikeArea`, `StrikeDamage`, `StrikeCooldown`, `OnCountdownStart`, `AfterStrike`, `PositionAfterStrike`) : les voyous et le chef de gang frappent la zone de leur attaque autour d'eux ; les autres boss ont leur propre patron (voir « Boss »).
 - Ennemis et boss (`Hostile`) : immobiles, leur compteur démarre quand le joueur entre dans leur salle (ou quand il les touche de loin) ; à 0, ils frappent leur zone puis le compteur repart.
 - Après chaque frappe, l'adversaire saute sur une case de sol libre de sa salle, à 3 cases au plus (jamais sur le joueur, un autre adversaire ou la sortie), en visant une distance au joueur qui lui permet de le toucher : 1 case pour le rapide, 2 pour le costaud, 3 pour le chef de gang, 4 pour le policier, 1 pour la mamie et la voiture (les boss sautent avec leurs 4 cases). Parmi les meilleures cases, le choix est tiré au hasard (reproductible avec la même graine).
 - `core::Game::Update(dt)` fait avancer la partie à chaque image (temps réel) : minuteries, activation, frappes, retrait des morts (`std::erase_if`), fin de partie (`GameState::GameOver`, voir « Écran de mort »).
@@ -237,6 +236,22 @@ Portée et zones carrées mesurées en cases, diagonales comprises (distance de 
   - joueur immobilisé après une attaque : son sprite est grisé.
 - Orientation : le joueur regarde vers la case sous la souris, les adversaires se tournent vers le joueur (sprite retourné horizontalement).
 - Une attaque à distance ne peut jamais viser la case du joueur ; une attaque de portée 0 ne vise que lui.
+
+### Boss (modules `core.bosses`, `core.bossPatterns` et `core.game`)
+
+- 4 boss, tous sur 2x2 cases, seuls dans leur salle : `Hostile` → `Boss` (abstraite) → `GangLeader`, `Policeman`, `Granny`, `Car` (`final`). Comme les personnages, chaque boss ne déclare que sa fiche (nom, PV, attaque, distance préférée) ; le modèle `BossOf` écrit une seule fois les méthodes communes, et la partie les appelle à travers `Boss&`.
+- Tirage (`DrawBoss`) à chaque lancement d'un étage, à chances égales, jamais le même boss deux étages de suite. Le générateur est initialisé au hasard une seule fois (`std::random_device`) : une même carte peut avoir un boss différent d'une partie à l'autre. Les tests passent le boss explicitement à `Game` pour rester reproductibles.
+- PV et dégâts +10 % par étage. Deuxième phase sous la moitié des PV (pile la moitié : encore la première).
+- Au réveil du boss (le joueur entre dans sa salle ou le touche de loin), son nom s'affiche dans un bandeau ; les zones de frappe de tous les boss s'affichent en rouge pendant la dernière seconde.
+
+| Boss | PV | Première phase | Deuxième phase | Après une frappe |
+|---|---|---|---|---|
+| Chef de gang | 1000 | Onde de choc autour de lui (rayon 3), 40 dégâts, toutes les 4 s | Toutes les 2,5 s | Saute à 3 cases du joueur |
+| Policier | 700 | Tir visé : la case où était le joueur quand le compteur a démarré est verrouillée ; impact 3x3, 35 dégâts, toutes les 3 s ; bloqué si les murs cachent la case | Une frappe sur deux : tir en croix (ses 2 lignes et 2 colonnes jusqu'aux murs), 30 dégâts | S'éloigne à 4 cases |
+| Mamie à la canne | 600 | Coups de canne autour d'elle (rayon 1), 10 dégâts, toutes les 1,5 s ; +5 à chaque coup qui touche, sans jamais redescendre (70 au plus) | Se soigne de 10 % de ses PV maximum tous les 4 coups | Colle au joueur |
+| Voiture | 1400 | Charge vers la case où était le joueur (8 directions) jusqu'au bord de sa salle, un mur, la sortie ou un autre adversaire ; 60 dégâts à tout ce qu'elle traverse, toutes les 5 s | Toutes les 3,5 s | Reste contre l'obstacle, étourdie 1,5 s |
+
+- Voiture : elle charge tout droit quand le joueur est dans la bande de ses 2 lignes ou de ses 2 colonnes, sinon en diagonale ; en diagonale, elle ne passe jamais entre deux coins de mur. Elle traverse le joueur (et le touche) mais ne s'arrête jamais sur lui.
 
 ### Progression des attaques (modules `core.skills`, `core.entities`, `core.game` et `ui.upgradeMenu`)
 

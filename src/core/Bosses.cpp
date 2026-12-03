@@ -69,14 +69,6 @@ namespace core {
         crossShotNext = IsInSecondPhase() && !crossShotNext;
     }
 
-    GridPos Policeman::GetAimedTile() const noexcept {
-        return aimedTile;
-    }
-
-    bool Policeman::IsCrossShotNext() const noexcept {
-        return crossShotNext;
-    }
-
     // ----- Mamie -----
 
     Granny::Granny(const GridPos topLeft, const int level)
@@ -128,10 +120,6 @@ namespace core {
 
     void Car::AfterStrike(const bool) noexcept {
         charged = true;
-    }
-
-    GridPos Car::GetChargeStep() const noexcept {
-        return chargeStep;
     }
 
     bool Car::IsDazed() const noexcept {

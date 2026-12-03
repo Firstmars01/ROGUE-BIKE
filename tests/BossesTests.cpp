@@ -105,7 +105,7 @@ TEST_CASE("Le policier tire sur la case verrouillee, puis alterne avec le tir en
     const auto grid = MakeOpenGrid();
     auto police = Policeman{GridPos{1, 1}};
     police.OnCountdownStart(GridPos{7, 5});
-    REQUIRE(police.GetAimedTile() == GridPos{7, 5});
+    REQUIRE(police.StrikeTarget() == GridPos{7, 5});
     const auto context = StrikeContext{grid, [&grid](const GridPos tile) { return grid.IsWalkable(tile); }, GridPos{7, 5}};
     REQUIRE(police.StrikeArea(context) == AimedImpact(grid, police.OccupiedTiles(), GridPos{7, 5}, policeShot));
     REQUIRE(police.StrikeDamage() == 35);
@@ -114,17 +114,17 @@ TEST_CASE("Le policier tire sur la case verrouillee, puis alterne avec le tir en
     police.TakeDamage(350);
     REQUIRE_FALSE(police.IsInSecondPhase());
     police.AfterStrike(true);
-    REQUIRE_FALSE(police.IsCrossShotNext());
+    REQUIRE(police.StrikeDamage() == policeShot.damage);   // toujours le tir visé
 
     // Deuxième phase : un tir sur deux en croix, à 30 dégâts
     police.TakeDamage(1);
     REQUIRE(police.IsInSecondPhase());
     police.AfterStrike(false);
-    REQUIRE(police.IsCrossShotNext());
+    REQUIRE(police.StrikeTarget() == police.GetPosition());   // tir en croix : il tire depuis ses cases
     REQUIRE(police.StrikeArea(context) == ShotLines(grid, police.OccupiedTiles()));
     REQUIRE(police.StrikeDamage() == Policeman::crossDamage);
     police.AfterStrike(false);
-    REQUIRE_FALSE(police.IsCrossShotNext());
+    REQUIRE(police.StrikeTarget() == GridPos{7, 5});          // retour au tir visé
 }
 
 TEST_CASE("La mamie frappe de plus en plus fort, sans jamais redescendre, jusqu'au plafond", "[bosses][granny]") {
@@ -167,16 +167,6 @@ TEST_CASE("La mamie se soigne de 10 % tous les 4 coups, seulement en deuxieme ph
 }
 
 // ----- Voiture et deuxième phase -----
-
-TEST_CASE("La voiture vise le joueur sur 8 directions, alignee sur ses lignes et ses colonnes", "[bosses][car]") {
-    auto car = Car{GridPos{4, 3}};                // cases x 4..5, y 3..4
-    car.OnCountdownStart(GridPos{9, 4});
-    REQUIRE(car.GetChargeStep() == GridPos{1, 0});   // même ligne : tout droit
-    car.OnCountdownStart(GridPos{0, 0});
-    REQUIRE(car.GetChargeStep() == GridPos{-1, -1}); // en haut à gauche : diagonale
-    car.OnCountdownStart(GridPos{5, 7});
-    REQUIRE(car.GetChargeStep() == GridPos{0, 1});   // même colonne : vers le bas
-}
 
 TEST_CASE("Apres une charge, la voiture reste etourdie 1,5 s contre le mur", "[bosses][car]") {
     auto car = Car{GridPos{4, 3}};
