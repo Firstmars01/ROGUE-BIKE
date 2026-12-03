@@ -218,6 +218,10 @@ export namespace core {
         // de ses cases, murs respectés). Les boss peuvent avoir leur propre patron.
         virtual std::vector<GridPos> StrikeArea(const StrikeContext& context) const;
 
+        // Renvoie la case visée par la prochaine frappe (par défaut : sa propre position ; le policier vise
+        // la case verrouillée). Sert aux effets visuels (trajet de la balle).
+        virtual GridPos StrikeTarget() const noexcept;
+
         // Renvoie le délai entre deux frappes (par défaut : celui de son attaque ; plus court en deuxième phase
         // pour certains boss)
         virtual Seconds StrikeCooldown() const noexcept;

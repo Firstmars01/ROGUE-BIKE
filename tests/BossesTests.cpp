@@ -206,3 +206,14 @@ TEST_CASE("Le chef de gang et la voiture frappent plus souvent en deuxieme phase
     car.Rearm();
     REQUIRE(car.TimeBeforeStrike() == Car::secondPhaseCooldown);
 }
+
+TEST_CASE("Seule la voiture peut etre etourdie ; le policier vise la case verrouillee", "[bosses]") {
+    for (const auto kind : {BossKind::GangLeader, BossKind::Policeman, BossKind::Granny}) {
+        REQUIRE_FALSE(MakeBoss(kind, GridPos{0, 0})->IsDazed());
+    }
+    auto police = Policeman{GridPos{1, 1}};
+    REQUIRE(police.StrikeTarget() == GridPos{0, 0});        // rien de verrouillé : case par défaut
+    police.OnCountdownStart(GridPos{7, 5});
+    REQUIRE(police.StrikeTarget() == GridPos{7, 5});
+    REQUIRE(GangLeader{GridPos{3, 4}}.StrikeTarget() == GridPos{3, 4});   // frappe autour de lui
+}

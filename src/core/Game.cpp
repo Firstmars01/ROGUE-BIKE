@@ -410,7 +410,15 @@ namespace core {
         if (!hostile.IsActive()) {
             hostile.Activate();
             hostile.OnCountdownStart(player->GetPosition());
+            // Réveil du boss : annoncé une seule fois (un adversaire actif le reste)
+            if (boss && &hostile == boss.get()) {
+                bossEvents.push_back(BossEvent{BossEventKind::Appeared, boss->GetName(), boss->GetPosition(), 0});
+            }
         }
+    }
+
+    std::vector<BossEvent> Game::TakeBossEvents() {
+        return std::exchange(bossEvents, {});
     }
 
     void Game::UpdateHostile(Hostile& hostile, const Seconds elapsed) {
@@ -423,7 +431,7 @@ namespace core {
         attack.damage = hostile.StrikeDamage();
         const auto origin = hostile.GetPosition();
         const auto context = ContextFor(hostile);
-        auto event = StrikeEvent{attack, origin, origin, hostile.StrikeArea(context), {}};
+        auto event = StrikeEvent{attack, origin, hostile.StrikeTarget(), hostile.StrikeArea(context), {}};
         const auto hitPlayer = Contains(event.area, player->GetPosition());
         if (hitPlayer) {
             const auto healthBefore = player->GetHealth();
@@ -433,7 +441,12 @@ namespace core {
         }
         StrikeCivilians(event.area, attack.damage, event.hits);
         strikeEvents.push_back(std::move(event));
+        // Après la frappe : un boss qui se soigne (la mamie) est signalé à l'interface
+        const auto healthBefore = hostile.GetHealth();
         hostile.AfterStrike(hitPlayer);
+        if (const auto healed = hostile.GetHealth() - healthBefore; healed > 0 && boss && &hostile == boss.get()) {
+            bossEvents.push_back(BossEvent{BossEventKind::Healed, boss->GetName(), boss->GetPosition(), healed});
+        }
         hostile.Rearm();
         // Position imposée par le patron (fin de la charge de la voiture), sinon saut habituel
         if (const auto destination = hostile.PositionAfterStrike(context)) {

@@ -26,6 +26,10 @@ namespace core {
         return GetHealth() * 2 < GetMaxHealth();
     }
 
+    bool Boss::IsDazed() const noexcept {
+        return false;
+    }
+
     // ----- Boss concrets -----
 
     // ----- Chef de gang -----
@@ -50,6 +54,10 @@ namespace core {
 
     int Policeman::StrikeDamage() const noexcept {
         return crossShotNext ? scaledCrossDamage : GetAttackType().damage;
+    }
+
+    GridPos Policeman::StrikeTarget() const noexcept {
+        return crossShotNext ? GetPosition() : aimedTile;
     }
 
     void Policeman::OnCountdownStart(const GridPos target) noexcept {

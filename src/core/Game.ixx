@@ -80,6 +80,20 @@ export namespace core {
         std::size_t attackIndex{0};
     };
 
+    // Événement d'un boss (données pour l'interface)
+    enum class BossEventKind {
+        Appeared,   // Le boss vient de se réveiller (le joueur est entré dans sa salle ou l'a touché)
+        Healed      // Le boss s'est soigné (amount : PV rendus)
+    };
+
+    // Événement d'un boss : type, nom du boss, case (en haut à gauche du boss) et valeur
+    struct BossEvent {
+        BossEventKind kind{BossEventKind::Appeared};
+        std::string name{};
+        GridPos position{};
+        int amount{0};
+    };
+
     // Partie : possède l'étage, le joueur, les ennemis et le boss
     class Game {
     public:
@@ -183,6 +197,10 @@ export namespace core {
         // Renvoie les événements de progression survenus depuis le dernier appel et vide la liste
         // (à appeler à chaque image pour que la liste ne grossisse pas)
         std::vector<SkillEvent> TakeSkillEvents();
+
+        // Renvoie les événements des boss survenus depuis le dernier appel et vide la liste
+        // (à appeler à chaque image pour que la liste ne grossisse pas)
+        std::vector<BossEvent> TakeBossEvents();
 
         // Renvoie le choix de bonus en attente (état ChoosingUpgrade), ou std::nullopt
         const std::optional<UpgradeOffer>& GetUpgradeOffer() const noexcept;
@@ -291,6 +309,7 @@ export namespace core {
         std::vector<StrikeEvent> strikeEvents;   // Frappes pas encore lues par l'interface
         std::optional<UpgradeOffer> upgradeOffer;         // Choix de bonus en attente
         std::vector<SkillEvent> skillEvents;              // Événements de progression pas encore lus par l'interface
+        std::vector<BossEvent> bossEvents;                // Événements des boss pas encore lus par l'interface
         GameStats stats;
         std::vector<GridPos> pendingSteps;                // Cases des civils qui attendent une réponse du thread
         std::unique_ptr<WanderWorker> wanderWorker;       // Thread des pas des civils (unique_ptr : Game reste déplaçable)

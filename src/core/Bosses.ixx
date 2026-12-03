@@ -40,6 +40,9 @@ export namespace core {
         // Indique si le boss est dans sa deuxième phase (moins de la moitié de ses PV)
         bool IsInSecondPhase() const noexcept;
 
+        // Indique si le boss est étourdi (par défaut : jamais ; la voiture l'est après une charge)
+        virtual bool IsDazed() const noexcept;
+
         // Renvoie les size x size cases occupées
         std::vector<GridPos> OccupiedTiles() const override;
 
@@ -108,6 +111,9 @@ export namespace core {
 
         // Renvoie les dégâts du tir visé ou du tir en croix
         int StrikeDamage() const noexcept override;
+
+        // Renvoie la case verrouillée (tir visé) ou sa propre position (tir en croix)
+        GridPos StrikeTarget() const noexcept override;
 
         // Verrouille target : case visée par le prochain tir
         void OnCountdownStart(const GridPos target) noexcept override;
@@ -193,7 +199,7 @@ export namespace core {
         GridPos GetChargeStep() const noexcept;
 
         // Indique si la voiture est étourdie contre le mur (début du compteur qui suit une charge)
-        bool IsDazed() const noexcept;
+        bool IsDazed() const noexcept override;
 
     private:
         // Calcule la charge depuis la position actuelle, dans la direction verrouillée

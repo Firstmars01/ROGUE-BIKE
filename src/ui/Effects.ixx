@@ -37,11 +37,16 @@ export namespace ui {
         GlassBottle,   // Bouteille lancée (membre de gang)
         Glass,    // Éclat de verre
         Exhaust,  // Onde de fumée d'échappement (biker)
-        Can       // Bidon d'essence lancé
+        Can,      // Bidon d'essence lancé
+        Muzzle,   // Éclair au canon (policier)
+        Bullet,   // Balle (policier)
+        Cane,     // Coup de canne (mamie)
+        Heal,     // Croix de soin (mamie)
+        Stars     // Étoiles au-dessus de la voiture étourdie
     };
 
     // Nombre de sprites d'effets
-    inline constexpr std::size_t effectSpriteCount{22};
+    inline constexpr std::size_t effectSpriteCount{static_cast<std::size_t>(EffectSprite::Stars) + 1};
 
     // Indique si sprite est un objet lancé (reste opaque pendant son vol)
     constexpr bool IsProjectile(const EffectSprite sprite) noexcept {
@@ -52,6 +57,7 @@ export namespace ui {
             case EffectSprite::MudBall:
             case EffectSprite::GlassBottle:
             case EffectSprite::Can:
+            case EffectSprite::Bullet:
                 return true;
             default:
                 return false;
@@ -97,6 +103,18 @@ export namespace ui {
         std::size_t attackIndex{0};
         Lifetime time{};
     };
+
+    // Bandeau affiché en haut de l'écran (nom du boss à son réveil)
+    struct Banner {
+        std::string text{};
+        Lifetime time{};
+    };
+
+    // Renvoie l'opacité du bandeau (1 = opaque) : opaque, puis il s'efface sur le dernier quart de sa durée
+    constexpr float BannerOpacity(const Banner& banner) noexcept {
+        const auto progress = Progress(banner.time);
+        return progress < 0.75f ? 1.0f : (1.0f - progress) * 4.0f;
+    }
 
     // Clignotement de l'entité touchée en position
     struct HitFlash {
@@ -190,6 +208,8 @@ export namespace ui {
         static constexpr core::Seconds rankTextDuration{1.5f};     // Durée d'affichage de « Rang N ! »
         static constexpr core::Seconds rankFlashDuration{1.2f};    // Clignotement du bouton d'une attaque qui gagne un rang
         static constexpr core::Seconds rankFlashPeriod{0.15f};     // Durée d'une phase allumée ou éteinte de ce clignotement
+        static constexpr core::Seconds bannerDuration{2.5f};       // Durée du bandeau « Boss : ... ! »
+        static constexpr core::Seconds bulletFlight{0.15f};        // Vol de la balle du policier
 
         // origin : centre de la case (0, 0) à l'écran (voir CenteredOrigin) ; seed : graine du hasard des particules
         Effects(const ScreenPos origin, const std::uint32_t seed);
@@ -201,6 +221,13 @@ export namespace ui {
         // de l'attaque, chiffre orange et flammes d'une brûlure, anneau d'un étourdissement, poussière d'un recul,
         // chiffre vert des PV rendus
         void AddSkillEvent(const core::SkillEvent& event);
+
+        // Crée les effets d'un événement de boss : bandeau « Boss : nom ! » à son réveil, chiffre vert et croix
+        // de soin quand il se soigne
+        void AddBossEvent(const core::BossEvent& event);
+
+        // Renvoie le bandeau en cours, ou std::nullopt
+        const std::optional<Banner>& GetBanner() const noexcept;
 
         // Fait vieillir les effets de elapsed (durée négative ignorée) et retire ceux qui sont terminés
         void Update(const core::Seconds elapsed);
@@ -230,6 +257,9 @@ export namespace ui {
     private:
         // Ajoute l'objet lancé par event (s'il y en a un), puis l'effet propre à l'attaque sur chacune de ses cases
         void AddAttackEffects(const core::StrikeEvent& event);
+
+        // Ajoute l'effet de l'attaque de event sur l'attaquant (éclair du tir, fumée de la charge)
+        void AddOriginEffect(const core::StrikeEvent& event);
 
         // Ajoute l'effet de l'attaque de event sur la case tile, à partir de delay
         void AddTileEffect(const core::StrikeEvent& event, const core::GridPos tile, const core::Seconds delay);
@@ -269,6 +299,7 @@ export namespace ui {
         std::vector<FloatingText> floatingTexts;
         std::vector<HitFlash> flashes;
         std::vector<AttackFlash> attackFlashes;
+        std::optional<Banner> banner;
     };
 
 }

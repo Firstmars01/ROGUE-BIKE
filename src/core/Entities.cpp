@@ -198,6 +198,10 @@ namespace core {
         return area;
     }
 
+    GridPos Hostile::StrikeTarget() const noexcept {
+        return GetPosition();
+    }
+
     Seconds Hostile::StrikeCooldown() const noexcept {
         return attack.cooldown;
     }

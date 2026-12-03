@@ -80,7 +80,13 @@ namespace ui {
             "fx_impact.png", "fx_ring.png", "fx_shock.png", "fx_slash.png", "fx_smash.png", "fx_bottle.png",
             "fx_flame.png", "fx_spark.png", "fx_ember.png", "fx_dust.png", "fx_smoke.png", "fx_swoosh.png",
             "fx_parcel.png", "fx_chain.png", "fx_firecracker.png", "fx_blast.png", "fx_mudball.png", "fx_mud.png",
-            "fx_glassbottle.png", "fx_glass.png", "fx_exhaust.png", "fx_can.png"
+            "fx_glassbottle.png", "fx_glass.png", "fx_exhaust.png", "fx_can.png", "fx_muzzle.png", "fx_bullet.png",
+            "fx_cane.png", "fx_heal.png", "fx_stars.png"
+        };
+
+        // Sprites des boss, dans l'ordre de core::BossKind
+        constexpr std::array<std::string_view, core::allBosses.size()> bossFiles{
+            "boss.png", "boss_police.png", "boss_granny.png", "boss_car.png"
         };
 
         // Sprites des personnages jouables, dans l'ordre de core::CharacterKind
@@ -110,7 +116,7 @@ namespace ui {
         TileSprite fastEnemy;                   // Voyou en trottinette
         TileSprite heavyEnemy;                  // Voyou en rollers
         TileSprite civilian;                    // Joggeur
-        TileSprite boss;                        // Cycliste
+        std::array<TileSprite, core::allBosses.size()> bosses;   // Boss (ordre de BossKind)
         std::array<TileSprite, effectSpriteCount> effects;   // Effets des attaques (ordre de EffectSprite)
 
         // Charge chaque sprite depuis directory
@@ -127,7 +133,7 @@ namespace ui {
               fastEnemy{directory / "enemy_fast.png"},
               heavyEnemy{directory / "enemy_heavy.png"},
               civilian{directory / "civilian.png"},
-              boss{directory / "boss.png"},
+              bosses{LoadSprites(directory, bossFiles, std::make_index_sequence<core::allBosses.size()>{})},
               effects{LoadSprites(directory, effectFiles, std::make_index_sequence<effectSpriteCount>{})} {}
 
         // Renvoie le sprite du personnage kind (contrat : kind est une valeur de CharacterKind)
@@ -135,6 +141,13 @@ namespace ui {
             const auto index = static_cast<std::size_t>(kind);
             assert(index < characters.size());
             return characters[index];
+        }
+
+        // Renvoie le sprite du boss kind (contrat : kind est une valeur de BossKind)
+        const TileSprite& BossAt(const core::BossKind kind) const {
+            const auto index = static_cast<std::size_t>(kind);
+            assert(index < bosses.size());
+            return bosses[index];
         }
 
         // Renvoie le sprite de l'effet sprite (contrat : sprite est une valeur de EffectSprite)
@@ -206,6 +219,7 @@ namespace ui {
         constexpr float healthBarGap{2.0f};       // Espace entre le sprite et la barre
         constexpr int countdownFontSize{10};
         constexpr float countdownGap{2.0f};       // Espace entre la barre de vie et le compteur
+        constexpr float starsGap{22.0f};          // Hauteur des étoiles (voiture étourdie) au-dessus du sprite
 
         // Surcouches des cases praticables (semi-transparentes)
         constexpr Color gridLineColor{255, 255, 255, 40};
@@ -346,8 +360,14 @@ namespace ui {
                     const auto& boss = *scene.boss;
                     const auto first = GridToScreen(boss.GetPosition(), origin);
                     const auto middle = ScreenPos{(first.x + center.x) / 2.0f, (first.y + center.y) / 2.0f};
-                    DrawCharacter(middle, boss, sprites.boss, playerScreenX < middle.x,
+                    const auto& sprite = sprites.BossAt(boss.GetKind());
+                    DrawCharacter(middle, boss, sprite, playerScreenX < middle.x,
                                   TintAt(scene.effects, boss.GetPosition(), WHITE), bossBar, CountdownOf(boss));
+                    // Voiture étourdie contre le mur : étoiles au-dessus d'elle
+                    if (boss.IsDazed()) {
+                        const auto starsCenter = ScreenPos{middle.x, middle.y + footOffset - sprite.Height() - starsGap};
+                        sprites.EffectAt(EffectSprite::Stars).DrawCentered(starsCenter, 1.0f, false, WHITE);
+                    }
                     break;
                 }
             }

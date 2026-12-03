@@ -250,3 +250,66 @@ TEST_CASE("Brulure, vol de vie, etourdissement et recul ont chacun leur effet", 
     REQUIRE(effects.GetFloatingTexts().empty());
     REQUIRE(effects.GetParticles().empty());
 }
+
+// ----- Boss -----
+
+TEST_CASE("Les sprites d'effets suivent l'enumeration, nouveaux effets des boss compris", "[effects][bosses]") {
+    STATIC_REQUIRE(effectSpriteCount == 27);
+    STATIC_REQUIRE(IsProjectile(EffectSprite::Bullet));
+    STATIC_REQUIRE_FALSE(IsProjectile(EffectSprite::Muzzle));
+}
+
+TEST_CASE("Tir vise du policier : eclair au canon et balle vers la case visee ; tir en croix sans balle", "[effects][bosses]") {
+    auto aimed = Effects{origin, 1};
+    aimed.Add(MakeEvent(policeShot, GridPos{2, 2}, GridPos{6, 4}, {GridPos{6, 4}}));
+    REQUIRE(CountSprite(aimed, EffectSprite::Muzzle) == 1);
+    REQUIRE(CountSprite(aimed, EffectSprite::Bullet) == 1);
+    REQUIRE(CountSprite(aimed, EffectSprite::Impact) == 1);
+    REQUIRE(Effects::ImpactDelay(MakeEvent(policeShot, GridPos{2, 2}, GridPos{6, 4}, {}), GridPos{6, 4})
+            == Effects::bulletFlight);
+
+    auto cross = Effects{origin, 1};
+    cross.Add(MakeEvent(policeShot, GridPos{2, 2}, GridPos{2, 2}, {GridPos{4, 2}, GridPos{5, 2}}));
+    REQUIRE(CountSprite(cross, EffectSprite::Muzzle) == 1);
+    REQUIRE(CountSprite(cross, EffectSprite::Bullet) == 0);
+    REQUIRE(CountSprite(cross, EffectSprite::Impact) == 2);
+}
+
+TEST_CASE("Canne de la mamie et charge de la voiture ont leurs effets", "[effects][bosses]") {
+    auto cane = Effects{origin, 1};
+    cane.Add(MakeEvent(caneStrike, GridPos{2, 2}, GridPos{2, 2}, {GridPos{3, 2}}));
+    REQUIRE(CountSprite(cane, EffectSprite::Cane) == 1);
+
+    auto charge = Effects{origin, 1};
+    charge.Add(MakeEvent(carCharge, GridPos{2, 2}, GridPos{2, 2}, {GridPos{4, 2}, GridPos{5, 2}}));
+    REQUIRE(CountSprite(charge, EffectSprite::Dust) == 6);
+    REQUIRE(CountSprite(charge, EffectSprite::Smoke) == 2 + 2);   // 2 au départ, 1 par case traversée
+    // La poussière suit la voiture : plus loin, plus tard
+    REQUIRE(Effects::ImpactDelay(MakeEvent(carCharge, GridPos{2, 2}, GridPos{2, 2}, {}), GridPos{5, 2})
+            > Effects::ImpactDelay(MakeEvent(carCharge, GridPos{2, 2}, GridPos{2, 2}, {}), GridPos{4, 2}));
+}
+
+TEST_CASE("Le reveil d'un boss affiche son nom dans un bandeau qui s'efface", "[effects][bosses]") {
+    auto effects = Effects{origin, 1};
+    REQUIRE_FALSE(effects.GetBanner().has_value());
+    effects.AddBossEvent(BossEvent{BossEventKind::Appeared, "Policier", GridPos{20, 3}, 0});
+    REQUIRE(effects.GetBanner()->text == "Boss : Policier !");
+    REQUIRE(BannerOpacity(*effects.GetBanner()) == Catch::Approx(1.0f));
+
+    effects.Update(Effects::bannerDuration * 0.9f);          // dernier quart : il s'efface
+    REQUIRE(BannerOpacity(*effects.GetBanner()) < 1.0f);
+    effects.Update(Effects::bannerDuration);
+    REQUIRE_FALSE(effects.GetBanner().has_value());
+
+    effects.AddBossEvent(BossEvent{BossEventKind::Appeared, "Voiture", GridPos{20, 3}, 0});
+    effects.Clear();
+    REQUIRE_FALSE(effects.GetBanner().has_value());
+}
+
+TEST_CASE("Le soin de la mamie affiche un chiffre vert et une croix", "[effects][bosses]") {
+    auto effects = Effects{origin, 1};
+    effects.AddBossEvent(BossEvent{BossEventKind::Healed, "Mamie a la canne", GridPos{20, 3}, 60});
+    REQUIRE(effects.GetFloatingTexts().back().text == "+60");
+    REQUIRE(effects.GetFloatingTexts().back().kind == TextKind::Heal);
+    REQUIRE(CountSprite(effects, EffectSprite::Heal) == 1);
+}

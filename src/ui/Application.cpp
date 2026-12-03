@@ -9,6 +9,7 @@ module ui.application;
 import core.config;
 import core.entities;
 import ui.hud;
+import ui.widgets;
 import ui.scene;
 
 namespace ui {
@@ -18,6 +19,8 @@ namespace ui {
         constexpr int helpFontSize{20};
         constexpr int helpMargin{20};
         constexpr int helpLineHeight{26};
+        constexpr int bannerTop{110};             // Bandeau du boss, sous l'aide
+        constexpr int bannerFontSize{50};
         // Durée pendant laquelle la zone d'une frappe ennemie est annoncée en rouge
         constexpr core::Seconds dangerWarning{1.0f};
         // Touches de choix des attaques (raylib nomme les touches selon leur position, pas leur symbole)
@@ -241,6 +244,10 @@ namespace ui {
         for (const auto& event : game.TakeSkillEvents()) {
             effects.AddSkillEvent(event);
         }
+        // Événements des boss : bandeau à son réveil, soin de la mamie
+        for (const auto& event : game.TakeBossEvents()) {
+            effects.AddBossEvent(event);
+        }
         effects.Update(elapsed);
         if (game.GetState() == core::GameState::GameOver) {
             timeSinceDeath += elapsed;
@@ -303,6 +310,12 @@ namespace ui {
         const auto nextReady = preloader.IsReady(NextLevelSeed());
         const auto next = std::format("Etage suivant : {}", nextReady ? "pret" : "en preparation");
         DrawText(next.c_str(), helpMargin, helpMargin + helpLineHeight, helpFontSize, LIGHTGRAY);
+
+        // Bandeau du boss (nom à son réveil), sous l'aide, en s'effaçant à la fin
+        if (const auto& banner = effects.GetBanner()) {
+            const auto alpha = static_cast<std::uint8_t>(255.0f * std::clamp(BannerOpacity(*banner), 0.0f, 1.0f));
+            DrawCenteredText(banner->text, bannerTop, bannerFontSize, Rgba{250, 200, 60, alpha});
+        }
 
         if (IsDeathScreenShown()) {
             DrawDeathScreen(game.GetStats(), hoveredDeathButton);

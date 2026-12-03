@@ -799,3 +799,15 @@ TEST_CASE("Une voiture qui charge reste toujours sur un sol libre de sa salle", 
         }
     }
 }
+
+TEST_CASE("Le reveil du boss est signale une seule fois, avec son nom", "[bosses]") {
+    auto game = Game{MakeArena(GridPos{17, 6}, {}), 1, CharacterKind::Biker, 1, {}, {}, BossKind::Granny};
+    REQUIRE(game.TakeBossEvents().empty());           // rien avant la première image
+    game.Update(Seconds{0.1f});                       // joueur dans sa salle : réveil
+    const auto events = game.TakeBossEvents();
+    REQUIRE(events.size() == 1);
+    REQUIRE(events[0].kind == BossEventKind::Appeared);
+    REQUIRE(events[0].name == "Mamie a la canne");
+    game.Update(Seconds{0.1f});
+    REQUIRE(game.TakeBossEvents().empty());           // déjà réveillée : pas de nouvelle annonce
+}

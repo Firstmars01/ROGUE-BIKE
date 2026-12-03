@@ -34,7 +34,7 @@ export namespace ui {
         // immeubles (transparents s'ils cachent une entité ou la case visée) ou trottoirs (murs),
         // plaque d'égout (départ), métro (sortie), quadrillage, surcouches de la scène (déplacement,
         // visée, zones de frappe, survol), personnages (motard, grisé s'il est immobilisé ; voyous en trottinette
-        // ou en rollers ; joggeurs civils ; boss cycliste sur ses 2x2 cases ; rouge quand ils clignotent après un coup),
+        // ou en rollers ; joggeurs civils ; boss sur ses 2x2 cases avec son sprite (cycliste, policier, mamie ou voiture, étoiles si la voiture est étourdie) ; rouge quand ils clignotent après un coup),
         // barres de vie et compteurs de frappe, puis effets des attaques et chiffres de dégâts par-dessus.
         // Le joueur regarde vers la case visée, les adversaires vers le joueur.
         // À appeler entre Window::BeginFrame() et Window::EndFrame().

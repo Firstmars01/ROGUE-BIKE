@@ -25,6 +25,9 @@ namespace ui {
         constexpr core::Seconds mudDuration{0.8f};
         constexpr core::Seconds glassDuration{0.5f};
         constexpr core::Seconds exhaustDuration{0.6f};
+        constexpr core::Seconds muzzleDuration{0.15f};
+        constexpr core::Seconds caneDuration{0.3f};
+        constexpr core::Seconds healDuration{0.8f};
         // Durée des flammes si l'attaque n'immobilise pas le lanceur
         constexpr core::Seconds defaultFlameDuration{1.0f};
 
@@ -87,6 +90,8 @@ namespace ui {
                     return Throw{EffectSprite::Firecracker, Effects::quickThrowFlight};
                 case core::AttackId::MudSpray:
                     return Throw{EffectSprite::MudBall, Effects::quickThrowFlight};
+                case core::AttackId::PoliceShot:
+                    return Throw{EffectSprite::Bullet, Effects::bulletFlight};
                 default:
                     return std::nullopt;
             }
@@ -166,13 +171,13 @@ namespace ui {
                 case core::AttackId::Molotov:
                 case core::AttackId::FuelCan:
                     return {EffectPart{PartKind::Flames}};
-                // Boss : effets provisoires, remplacés par leurs propres effets avec leurs sprites
+                // Boss : impact des balles, coup de canne, poussière et fumée de la charge
                 case core::AttackId::PoliceShot:
                     return {Still(EffectSprite::Impact, impactDuration), Burst(EffectSprite::Spark, 4, 60.0f, 150.0f, sparkDuration)};
                 case core::AttackId::CaneStrike:
-                    return {Still(EffectSprite::Smash, smashDuration)};
+                    return {Still(EffectSprite::Cane, caneDuration), Burst(EffectSprite::Dust, 1, 20.0f, 0.0f, dustDuration)};
                 case core::AttackId::CarCharge:
-                    return {Burst(EffectSprite::Dust, 3, 35.0f, 0.0f, dustDuration)};
+                    return {Burst(EffectSprite::Dust, 3, 35.0f, 0.0f, dustDuration), Burst(EffectSprite::Smoke, 1, 15.0f, 0.0f, smokeDuration)};
             }
             return {};
         }
@@ -200,6 +205,13 @@ namespace ui {
         std::erase_if(floatingTexts, over);
         std::erase_if(flashes, over);
         std::erase_if(attackFlashes, over);
+
+        if (banner) {
+            age(*banner);
+            if (IsOver(banner->time)) {
+                banner.reset();
+            }
+        }
     }
 
     void Effects::Clear() noexcept {
@@ -207,6 +219,26 @@ namespace ui {
         floatingTexts.clear();
         flashes.clear();
         attackFlashes.clear();
+        banner.reset();
+    }
+
+    void Effects::AddBossEvent(const core::BossEvent& event) {
+        switch (event.kind) {
+            case core::BossEventKind::Appeared:
+                banner = Banner{std::format("Boss : {} !", event.name), Lifetime{core::Seconds{0.0f}, bannerDuration}};
+                break;
+            case core::BossEventKind::Healed: {
+                const auto center = TileCenter(event.position);
+                AddText(event.position, std::format("+{}", event.amount), TextKind::Heal, core::Seconds{0.0f}, damageTextDuration);
+                AddStill(EffectSprite::Heal, ScreenPos{center.x, center.y - damageTextHeight / 2.0f}, core::Seconds{0.0f},
+                         healDuration);
+                break;
+            }
+        }
+    }
+
+    const std::optional<Banner>& Effects::GetBanner() const noexcept {
+        return banner;
     }
 
     bool Effects::IsFlashing(const core::GridPos position) const {
@@ -276,6 +308,7 @@ namespace ui {
                 return mediumWaveStep * distance;
             case core::AttackId::Skid:
             case core::AttackId::ChainWhip:
+            case core::AttackId::CarCharge:
                 return fastWaveStep * distance;
             default:
                 return core::Seconds{0.0f};
@@ -288,11 +321,27 @@ namespace ui {
     }
 
     void Effects::AddAttackEffects(const core::StrikeEvent& event) {
-        if (const auto projectile = ProjectileOf(event.attack.id)) {
+        AddOriginEffect(event);
+        // Projectile seulement vers une autre case (le tir en croix du policier part de lui dans les 4 directions)
+        if (const auto projectile = ProjectileOf(event.attack.id); projectile && event.target != event.origin) {
             AddThrow(*projectile, event.origin, event.target, ImpactDelay(event, event.target));
         }
         for (const auto& tile : event.area) {
             AddTileEffect(event, tile, ImpactDelay(event, tile));
+        }
+    }
+
+    void Effects::AddOriginEffect(const core::StrikeEvent& event) {
+        const auto center = TileCenter(event.origin);
+        switch (event.attack.id) {
+            case core::AttackId::PoliceShot:
+                AddStill(EffectSprite::Muzzle, ScreenPos{center.x, center.y - handHeight}, core::Seconds{0.0f}, muzzleDuration);
+                break;
+            case core::AttackId::CarCharge:
+                AddBurst(EffectSprite::Smoke, center, 2, 20.0f, 0.0f, core::Seconds{0.0f}, smokeDuration);
+                break;
+            default:
+                break;
         }
     }
 

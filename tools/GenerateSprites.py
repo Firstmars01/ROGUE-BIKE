@@ -1,7 +1,8 @@
 # Générateur des sprites pixel art isométriques de Rogue Bike (tuiles 32x16).
 # Produit des PNG transparents dans assets/sprites/ : sol (asphalte, pavés), trottoir,
 # plaque d'égout (départ), bouche de métro (arrivée), 3 variantes d'immeubles et les personnages
-# (6 personnages jouables, voyou en trottinette, voyou en rollers, joggeur civil, boss cycliste), ainsi que les effets des attaques
+# (6 personnages jouables, voyou en trottinette, voyou en rollers, joggeur civil, 4 boss : cycliste, policier, mamie, voiture),
+# ainsi que les effets des attaques
 # (fichiers fx_*.png : impact, ondes, entaille, choc, cocktail, flamme, particules). Usage : python tools/GenerateSprites.py
 # Dépendance : Pillow (pip install pillow). Les PNG générés sont versionnés : ce script
 # ne sert qu'à les régénérer ou les modifier.
@@ -497,6 +498,91 @@ def make_boss():
     image.save(OUTPUT_DIR / "boss.png")
 
 
+def make_police():
+    """Boss policier : grand agent en uniforme bleu, casquette et pistolet tendu (couvre 2x2 cases)."""
+    width, height = 40, 48
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    outline = CHARACTER_COLORS["k"] + (255,)
+    uniform, uniform_dark = (40, 70, 150, 255), (25, 45, 105, 255)
+    skin = CHARACTER_COLORS["f"] + (255,)
+    draw.ellipse((6, 42, width - 7, 47), fill=SHADOW_COLOR)
+    # Jambes et chaussures
+    draw.rectangle((13, 30, 18, 42), fill=uniform_dark, outline=outline)
+    draw.rectangle((21, 30, 26, 42), fill=uniform_dark, outline=outline)
+    draw.rectangle((12, 42, 19, 44), fill=outline)
+    draw.rectangle((20, 42, 27, 44), fill=outline)
+    # Buste, ceinture, insigne
+    draw.rectangle((11, 15, 28, 31), fill=uniform, outline=outline)
+    draw.rectangle((11, 28, 28, 30), fill=(30, 30, 36, 255))
+    draw.rectangle((14, 18, 16, 20), fill=(240, 200, 40, 255))
+    # Bras tendu et pistolet
+    draw.line((27, 18, 36, 18), fill=uniform, width=4)
+    draw.rectangle((35, 16, 38, 19), fill=skin)
+    draw.rectangle((36, 13, 39, 16), fill=(50, 50, 55, 255))
+    draw.line((11, 18, 9, 28), fill=uniform, width=4)
+    # Tête et casquette
+    draw.ellipse((13, 4, 26, 16), fill=skin, outline=outline)
+    draw.rectangle((12, 2, 27, 7), fill=uniform_dark, outline=outline)
+    draw.rectangle((12, 7, 30, 8), fill=outline)
+    draw.point((22, 11), fill=outline)
+    image.save(OUTPUT_DIR / "boss_police.png")
+
+
+def make_granny():
+    """Boss mamie : chignon gris, robe violette, châle, canne levée (couvre 2x2 cases)."""
+    width, height = 40, 46
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    outline = CHARACTER_COLORS["k"] + (255,)
+    dress, shawl = (130, 60, 150, 255), (200, 170, 120, 255)
+    skin = CHARACTER_COLORS["f"] + (255,)
+    hair = (205, 205, 210, 255)
+    draw.ellipse((6, 40, width - 7, 45), fill=SHADOW_COLOR)
+    # Robe évasée et chaussures
+    draw.polygon([(13, 18), (26, 18), (30, 40), (9, 40)], fill=dress, outline=outline)
+    draw.rectangle((11, 40, 16, 42), fill=outline)
+    draw.rectangle((23, 40, 28, 42), fill=outline)
+    # Châle
+    draw.polygon([(12, 17), (27, 17), (19, 27)], fill=shawl, outline=outline)
+    # Canne levée (bois) tenue à droite
+    draw.line((27, 22, 37, 6), fill=(120, 75, 35, 255), width=3)
+    draw.arc((33, 2, 40, 9), 180, 360, fill=(120, 75, 35, 255), width=2)
+    draw.rectangle((25, 20, 28, 23), fill=skin)
+    # Tête, lunettes, chignon
+    draw.ellipse((13, 5, 26, 17), fill=skin, outline=outline)
+    draw.ellipse((15, 0, 24, 7), fill=hair, outline=outline)
+    draw.rectangle((15, 10, 18, 12), outline=outline)
+    draw.rectangle((21, 10, 24, 12), outline=outline)
+    image.save(OUTPUT_DIR / "boss_granny.png")
+
+
+def make_car():
+    """Boss voiture : berline rouge vue de trois quarts, vitres, phares et roues (couvre 2x2 cases)."""
+    width, height = 62, 40
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    outline = CHARACTER_COLORS["k"] + (255,)
+    body, body_dark = (200, 35, 40, 255), (140, 20, 25, 255)
+    glass = (150, 200, 235, 255)
+    draw.ellipse((3, 33, width - 4, 39), fill=SHADOW_COLOR)
+    # Caisse : bas de caisse, capot, toit
+    draw.rectangle((3, 18, 58, 31), fill=body, outline=outline)
+    draw.line((4, 28, 57, 28), fill=body_dark, width=2)
+    draw.polygon([(14, 18), (20, 6), (42, 6), (49, 18)], fill=body, outline=outline)
+    # Vitres
+    draw.polygon([(17, 17), (22, 9), (30, 9), (30, 17)], fill=glass, outline=outline)
+    draw.polygon([(33, 17), (33, 9), (40, 9), (45, 17)], fill=glass, outline=outline)
+    # Phares et feux
+    draw.rectangle((55, 20, 58, 23), fill=(255, 240, 150, 255))
+    draw.rectangle((3, 20, 5, 23), fill=(255, 90, 60, 255))
+    # Roues
+    for cx in (15, 47):
+        draw.ellipse((cx - 6, 25, cx + 6, 37), fill=outline)
+        draw.ellipse((cx - 3, 28, cx + 3, 34), fill=CHARACTER_COLORS["m"] + (255,))
+    image.save(OUTPUT_DIR / "boss_car.png")
+
+
 # ----- Effets des attaques (dessinés centrés, transparents) -----
 
 def new_effect(width, height):
@@ -658,6 +744,47 @@ def make_can():
     image.save(OUTPUT_DIR / "fx_can.png")
 
 
+def make_muzzle():
+    """Tir du policier : éclair jaune au bout du canon."""
+    image, draw = new_effect(12, 12)
+    draw.polygon(star_points(6, 6, 6, 2, 6), fill=(255, 220, 80, 255))
+    draw.polygon(star_points(6, 6, 3, 1, 6), fill=(255, 255, 230, 255))
+    image.save(OUTPUT_DIR / "fx_muzzle.png")
+
+
+def make_bullet():
+    """Balle du policier : petit trait doré."""
+    image, draw = new_effect(6, 4)
+    draw.rectangle((0, 1, 5, 2), fill=(230, 190, 60, 255))
+    draw.point((5, 1), fill=(255, 250, 220, 255))
+    image.save(OUTPUT_DIR / "fx_bullet.png")
+
+
+def make_cane():
+    """Coup de canne : arc de mouvement brun avec le bout de la canne."""
+    image, draw = new_effect(20, 14)
+    draw.arc((1, 1, 19, 25), 200, 340, fill=(160, 110, 60, 230), width=3)
+    draw.arc((4, 4, 16, 22), 210, 330, fill=(240, 220, 190, 160), width=1)
+    image.save(OUTPUT_DIR / "fx_cane.png")
+
+
+def make_heal():
+    """Soin de la mamie : croix verte."""
+    image, draw = new_effect(11, 11)
+    draw.rectangle((4, 0, 6, 10), fill=(70, 210, 90, 255), outline=(30, 120, 45, 255))
+    draw.rectangle((0, 4, 10, 6), fill=(70, 210, 90, 255), outline=(30, 120, 45, 255))
+    draw.rectangle((5, 1, 5, 9), fill=(180, 250, 190, 255))
+    image.save(OUTPUT_DIR / "fx_heal.png")
+
+
+def make_stars():
+    """Voiture étourdie : trois petites étoiles jaunes en couronne."""
+    image, draw = new_effect(24, 10)
+    for cx in (4, 12, 20):
+        draw.polygon(star_points(cx, 5, 4, 1.6, 5), fill=(255, 225, 70, 255), outline=(190, 140, 20, 255))
+    image.save(OUTPUT_DIR / "fx_stars.png")
+
+
 def make_effects():
     """Génère tous les sprites d'effets."""
     make_impact()
@@ -680,6 +807,11 @@ def make_effects():
     make_glass()
     make_ring("fx_exhaust.png", (70, 70, 75, 230), (130, 130, 135, 230), 3)
     make_can()
+    make_muzzle()
+    make_bullet()
+    make_cane()
+    make_heal()
+    make_stars()
 
 
 def main():
@@ -700,6 +832,9 @@ def main():
     make_character("player_female.png", FEMALE_BIKER, FEMALE_BIKER_COLORS)
     make_character("player_delivery.png", DELIVERY_RIDER, DELIVERY_RIDER_COLORS)
     make_boss()
+    make_police()
+    make_granny()
+    make_car()
     make_building("building_brick.png", (150, 72, 56), "brick", 11)
     make_building("building_concrete.png", (142, 142, 138), "concrete", 12)
     make_building("building_stucco.png", (204, 182, 140), "stucco", 13)
