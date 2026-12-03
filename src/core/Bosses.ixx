@@ -36,6 +36,9 @@ export namespace core {
         // Renvoie le type du boss
         virtual BossKind GetKind() const noexcept = 0;
 
+        // Indique si le boss est dans sa deuxième phase (moins de la moitié de ses PV)
+        bool IsInSecondPhase() const noexcept;
+
         // Renvoie les size x size cases occupées
         std::vector<GridPos> OccupiedTiles() const override;
 
@@ -79,7 +82,9 @@ export namespace core {
         explicit GangLeader(const GridPos topLeft, const int level = 1);
     };
 
-    // Policier : tire de loin, s'éloigne à 4 cases du joueur
+    // Policier : tir visé sur la case où était le joueur quand son compteur a démarré (impact 3x3, bloqué par
+    // les murs) ; en deuxième phase, alterne tir visé et tir en croix (ses 2 lignes et 2 colonnes jusqu'aux murs).
+    // S'éloigne à 4 cases du joueur.
     class Policeman final : public BossOf<Policeman> {
     public:
         static constexpr std::string_view name{"Policier"};
@@ -87,12 +92,38 @@ export namespace core {
         static constexpr int startHealth{700};
         static constexpr Attack attack{policeShot};
         static constexpr int preferredDistance{4};
+        static constexpr int crossDamage{30};             // Dégâts du tir en croix (étage 1)
 
         // Crée le boss avec topLeft comme case en haut à gauche, à l'étage level
         explicit Policeman(const GridPos topLeft, const int level = 1);
+
+        // Renvoie l'impact du tir visé, ou les lignes du tir en croix (deuxième phase, une frappe sur deux)
+        std::vector<GridPos> StrikeArea(const Grid& grid) const override;
+
+        // Renvoie les dégâts du tir visé ou du tir en croix
+        int StrikeDamage() const noexcept override;
+
+        // Verrouille target : case visée par le prochain tir
+        void OnCountdownStart(const GridPos target) noexcept override;
+
+        // En deuxième phase, passe d'un tir à l'autre
+        void AfterStrike(const bool hitPlayer) noexcept override;
+
+        // Renvoie la case verrouillée
+        GridPos GetAimedTile() const noexcept;
+
+        // Indique si la prochaine frappe est un tir en croix
+        bool IsCrossShotNext() const noexcept;
+
+    private:
+        GridPos aimedTile{};
+        bool crossShotNext{false};
+        int scaledCrossDamage{crossDamage};
     };
 
-    // Mamie à la canne : coups de canne rapides, colle au joueur
+    // Mamie à la canne : coups de canne rapides autour d'elle ; chaque coup qui touche le joueur la rend plus forte
+    // (+5 dégâts, sans jamais redescendre, jusqu'à 70 à l'étage 1). En deuxième phase, elle se soigne de 10 % de
+    // ses PV maximum tous les 4 coups. Colle au joueur.
     class Granny final : public BossOf<Granny> {
     public:
         static constexpr std::string_view name{"Mamie a la canne"};
@@ -100,9 +131,24 @@ export namespace core {
         static constexpr int startHealth{600};
         static constexpr Attack attack{caneStrike};
         static constexpr int preferredDistance{1};
+        static constexpr int damageStep{5};               // Dégâts gagnés à chaque coup qui touche
+        static constexpr int maxDamage{70};               // Plafond des dégâts d'un coup (étage 1)
+        static constexpr int healPercent{10};             // Soin en deuxième phase (% des PV maximum)...
+        static constexpr int healEvery{4};                // ... tous les 4 coups
 
         // Crée le boss avec topLeft comme case en haut à gauche, à l'étage level
         explicit Granny(const GridPos topLeft, const int level = 1);
+
+        // Renvoie les dégâts du prochain coup (de base + bonus, au plus le plafond)
+        int StrikeDamage() const noexcept override;
+
+        // Coup qui touche : dégâts augmentés ; en deuxième phase, soin tous les healEvery coups
+        void AfterStrike(const bool hitPlayer) noexcept override;
+
+    private:
+        int bonusDamage{0};
+        int secondPhaseStrikes{0};                        // Coups de deuxième phase depuis le dernier soin
+        int scaledMaxDamage{maxDamage};
     };
 
     // Voiture : charge vers le joueur, très résistante

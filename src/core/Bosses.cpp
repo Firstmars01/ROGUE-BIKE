@@ -4,6 +4,8 @@ import std;
 
 module core.bosses;
 
+import core.bossPatterns;
+
 namespace core {
 
     // ----- Boss -----
@@ -22,13 +24,69 @@ namespace core {
         return tiles;
     }
 
+    bool Boss::IsInSecondPhase() const noexcept {
+        return GetHealth() * 2 < GetMaxHealth();
+    }
+
     // ----- Boss concrets -----
 
     GangLeader::GangLeader(const GridPos topLeft, const int level) : BossOf<GangLeader>{topLeft, level} {}
 
-    Policeman::Policeman(const GridPos topLeft, const int level) : BossOf<Policeman>{topLeft, level} {}
+    // ----- Policier -----
 
-    Granny::Granny(const GridPos topLeft, const int level) : BossOf<Granny>{topLeft, level} {}
+    Policeman::Policeman(const GridPos topLeft, const int level)
+        : BossOf<Policeman>{topLeft, level}, scaledCrossDamage{ScaleForLevel(crossDamage, level)} {}
+
+    std::vector<GridPos> Policeman::StrikeArea(const Grid& grid) const {
+        if (crossShotNext) {
+            return ShotLines(grid, OccupiedTiles());
+        }
+        return AimedImpact(grid, OccupiedTiles(), aimedTile, GetAttackType());
+    }
+
+    int Policeman::StrikeDamage() const noexcept {
+        return crossShotNext ? scaledCrossDamage : GetAttackType().damage;
+    }
+
+    void Policeman::OnCountdownStart(const GridPos target) noexcept {
+        aimedTile = target;
+    }
+
+    void Policeman::AfterStrike(const bool) noexcept {
+        // Première phase : toujours le tir visé ; deuxième phase : un tir sur deux en croix
+        crossShotNext = IsInSecondPhase() && !crossShotNext;
+    }
+
+    GridPos Policeman::GetAimedTile() const noexcept {
+        return aimedTile;
+    }
+
+    bool Policeman::IsCrossShotNext() const noexcept {
+        return crossShotNext;
+    }
+
+    // ----- Mamie -----
+
+    Granny::Granny(const GridPos topLeft, const int level)
+        : BossOf<Granny>{topLeft, level}, scaledMaxDamage{ScaleForLevel(maxDamage, level)} {}
+
+    int Granny::StrikeDamage() const noexcept {
+        return std::min(GetAttackType().damage + bonusDamage, scaledMaxDamage);
+    }
+
+    void Granny::AfterStrike(const bool hitPlayer) noexcept {
+        // Plus forte à chaque coup qui touche, jamais moins forte ; bonus borné au plafond (pas de dépassement)
+        if (hitPlayer) {
+            bonusDamage = std::min(bonusDamage + damageStep, scaledMaxDamage);
+        }
+        if (IsInSecondPhase()) {
+            // Compteur de 0 à healEvery - 1 : il ne grandit jamais au-delà
+            secondPhaseStrikes = (secondPhaseStrikes + 1) % healEvery;
+            if (secondPhaseStrikes == 0) {
+                Heal(GetMaxHealth() * healPercent / 100);
+            }
+        }
+    }
 
     Car::Car(const GridPos topLeft, const int level) : BossOf<Car>{topLeft, level} {}
 

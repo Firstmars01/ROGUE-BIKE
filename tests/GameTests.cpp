@@ -755,3 +755,13 @@ TEST_CASE("Un nouveau rang est signale par un evenement", "[effects]") {
     REQUIRE(events[0].attackIndex == 2);
     REQUIRE(events[0].amount == 1);
 }
+
+// ----- Boss -----
+
+TEST_CASE("Le policier tire sur la case ou etait le joueur quand son compteur a demarre", "[bosses][police]") {
+    auto game = Game{MakeBossFortress(), 1, CharacterKind::ChopperBiker, 1, {}, {}, BossKind::Policeman};
+    REQUIRE(game.TryAttack(2, GridPos{20, 3}));   // bidon : réveille le policier, qui verrouille (16,3)
+    REQUIRE(Contains(game.ImminentStrikeTiles(Seconds{10.0f}), GridPos{16, 3}));   // zone annoncée en rouge
+    game.Update(policeShot.cooldown);
+    REQUIRE(game.GetPlayer().GetHealth() == 100 - policeShot.damage);
+}

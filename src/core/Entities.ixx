@@ -206,6 +206,20 @@ export namespace core {
         // Renvoie les cases occupées (une seule par défaut)
         virtual std::vector<GridPos> OccupiedTiles() const;
 
+        // Renvoie les cases de la prochaine frappe (par défaut : zone de son attaque autour de chacune
+        // de ses cases, murs respectés). Les boss peuvent avoir leur propre patron.
+        virtual std::vector<GridPos> StrikeArea(const Grid& grid) const;
+
+        // Renvoie les dégâts de la prochaine frappe (par défaut : ceux de son attaque)
+        virtual int StrikeDamage() const noexcept;
+
+        // Le compteur de frappe vient de démarrer ou de repartir ; target : case du joueur à cet instant
+        // (par défaut : rien ; le policier la verrouille pour son tir visé)
+        virtual void OnCountdownStart(const GridPos target) noexcept;
+
+        // Appelé après chaque frappe ; hitPlayer : la frappe a touché le joueur (par défaut : rien)
+        virtual void AfterStrike(const bool hitPlayer) noexcept;
+
     protected:
         // attack : attaque utilisée à chaque fin de compteur ;
         // preferredDistance : distance au joueur visée après chaque saut

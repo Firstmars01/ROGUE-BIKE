@@ -13,6 +13,7 @@ import core.grid;
 import core.attacks;
 import core.entities;
 import core.bosses;
+import core.bossPatterns;
 import core.characters;
 import core.dungeonGenerator;
 import core.game;
@@ -85,4 +86,81 @@ TEST_CASE("La partie utilise le boss choisi, et le chef de gang par defaut", "[b
     REQUIRE(withGranny.GetBoss()->GetName() == "Mamie a la canne");
     REQUIRE(withGranny.GetBoss()->GetHealth() == 660);                            // étage 2 : 600 x 1,1
     REQUIRE(withGranny.GetBoss()->GetPosition() == dungeon.bossPosition);
+}
+
+// ----- Policier et mamie -----
+
+// Grille de test : 10x8 cases de sol
+static Grid MakeOpenGrid() {
+    auto grid = Grid{10, 8};
+    for (auto y = 0; y < 8; ++y) {
+        for (auto x = 0; x < 10; ++x) {
+            grid.SetTile(GridPos{x, y}, TileType::Floor);
+        }
+    }
+    return grid;
+}
+
+TEST_CASE("Le policier tire sur la case verrouillee, puis alterne avec le tir en croix en deuxieme phase", "[bosses][police]") {
+    const auto grid = MakeOpenGrid();
+    auto police = Policeman{GridPos{1, 1}};
+    police.OnCountdownStart(GridPos{7, 5});
+    REQUIRE(police.GetAimedTile() == GridPos{7, 5});
+    REQUIRE(police.StrikeArea(grid) == AimedImpact(grid, police.OccupiedTiles(), GridPos{7, 5}, policeShot));
+    REQUIRE(police.StrikeDamage() == 35);
+
+    // Première phase : toujours le tir visé (la moitié des PV pile ne suffit pas)
+    police.TakeDamage(350);
+    REQUIRE_FALSE(police.IsInSecondPhase());
+    police.AfterStrike(true);
+    REQUIRE_FALSE(police.IsCrossShotNext());
+
+    // Deuxième phase : un tir sur deux en croix, à 30 dégâts
+    police.TakeDamage(1);
+    REQUIRE(police.IsInSecondPhase());
+    police.AfterStrike(false);
+    REQUIRE(police.IsCrossShotNext());
+    REQUIRE(police.StrikeArea(grid) == ShotLines(grid, police.OccupiedTiles()));
+    REQUIRE(police.StrikeDamage() == Policeman::crossDamage);
+    police.AfterStrike(false);
+    REQUIRE_FALSE(police.IsCrossShotNext());
+}
+
+TEST_CASE("La mamie frappe de plus en plus fort, sans jamais redescendre, jusqu'au plafond", "[bosses][granny]") {
+    auto granny = Granny{GridPos{0, 0}};
+    REQUIRE(granny.StrikeDamage() == 10);
+    granny.AfterStrike(true);
+    REQUIRE(granny.StrikeDamage() == 15);
+    granny.AfterStrike(false);                    // coup raté : les dégâts restent
+    REQUIRE(granny.StrikeDamage() == 15);
+    for (auto strike = 0; strike < 100; ++strike) {
+        granny.AfterStrike(true);
+    }
+    REQUIRE(granny.StrikeDamage() == Granny::maxDamage);
+
+    // Étage 3 : base et plafond +20 %
+    REQUIRE(Granny{GridPos{0, 0}, 3}.StrikeDamage() == 12);
+    auto deep = Granny{GridPos{0, 0}, 3};
+    for (auto strike = 0; strike < 100; ++strike) {
+        deep.AfterStrike(true);
+    }
+    REQUIRE(deep.StrikeDamage() == 84);
+}
+
+TEST_CASE("La mamie se soigne de 10 % tous les 4 coups, seulement en deuxieme phase", "[bosses][granny]") {
+    auto calm = Granny{GridPos{0, 0}};
+    calm.TakeDamage(100);                         // 500 PV : première phase
+    for (auto strike = 0; strike < 8; ++strike) {
+        calm.AfterStrike(false);
+    }
+    REQUIRE(calm.GetHealth() == 500);
+
+    auto hurt = Granny{GridPos{0, 0}};
+    hurt.TakeDamage(400);                         // 200 PV : deuxième phase
+    for (auto strike = 0; strike < 3; ++strike) {
+        hurt.AfterStrike(false);
+    }
+    REQUIRE(hurt.GetHealth() == 200);
+    hurt.AfterStrike(false);                      // 4e coup : +60
+    REQUIRE(hurt.GetHealth() == 260);
 }

@@ -102,7 +102,7 @@ namespace core {
             if (IsHit(hostile, area)) {
                 const auto taken = DealDamage(hostile, attack.damage);
                 dealt += taken;
-                hostile.Activate();
+                Activate(hostile);
                 event.hits.push_back(Hit{hostile.GetPosition(), attack.damage, HitTarget::Hostile});
                 ApplyHitEffects(hostile, skill, attackIndex, taken);
             }
@@ -178,11 +178,7 @@ namespace core {
     }
 
     std::vector<GridPos> Game::StrikeArea(const Hostile& hostile) const {
-        auto area = std::vector<GridPos>{};
-        for (const auto& tile : hostile.OccupiedTiles()) {
-            AppendUnique(area, AffectedTiles(dungeon.grid, hostile.GetAttackType(), tile));
-        }
-        return area;
+        return hostile.StrikeArea(dungeon.grid);
     }
 
     std::vector<GridPos> Game::AttackTargets(const std::size_t attackIndex) const {
@@ -392,9 +388,16 @@ namespace core {
         }
         ForEachHostile([this, room](Hostile& hostile) {
             if (RoomOf(hostile.GetPosition()) == room) {
-                hostile.Activate();
+                Activate(hostile);
             }
         });
+    }
+
+    void Game::Activate(Hostile& hostile) {
+        if (!hostile.IsActive()) {
+            hostile.Activate();
+            hostile.OnCountdownStart(player->GetPosition());
+        }
     }
 
     void Game::UpdateHostile(Hostile& hostile, const Seconds elapsed) {
@@ -402,10 +405,13 @@ namespace core {
         if (!hostile.IsReadyToStrike()) {
             return;
         }
-        const auto& attack = hostile.GetAttackType();
+        // Attaque de cette frappe : zone et dégâts donnés par le patron de l'adversaire
+        auto attack = hostile.GetAttackType();
+        attack.damage = hostile.StrikeDamage();
         const auto origin = hostile.GetPosition();
         auto event = StrikeEvent{attack, origin, origin, StrikeArea(hostile), {}};
-        if (Contains(event.area, player->GetPosition())) {
+        const auto hitPlayer = Contains(event.area, player->GetPosition());
+        if (hitPlayer) {
             const auto healthBefore = player->GetHealth();
             player->TakeDamage(attack.damage);
             stats.damageTaken += healthBefore - player->GetHealth();
@@ -413,8 +419,11 @@ namespace core {
         }
         StrikeCivilians(event.area, attack.damage, event.hits);
         strikeEvents.push_back(std::move(event));
+        hostile.AfterStrike(hitPlayer);
         hostile.Rearm();
         Jump(hostile);
+        // Nouveau compteur : la case du joueur est donnée après le saut (cible du prochain tir visé)
+        hostile.OnCountdownStart(player->GetPosition());
     }
 
     void Game::UpdateCivilians(const Seconds elapsed) {

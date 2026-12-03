@@ -190,6 +190,22 @@ namespace core {
         return std::vector<GridPos>{GetPosition()};
     }
 
+    std::vector<GridPos> Hostile::StrikeArea(const Grid& grid) const {
+        auto area = std::vector<GridPos>{};
+        for (const auto& tile : OccupiedTiles()) {
+            AppendUnique(area, AffectedTiles(grid, attack, tile));
+        }
+        return area;
+    }
+
+    int Hostile::StrikeDamage() const noexcept {
+        return attack.damage;
+    }
+
+    void Hostile::OnCountdownStart(const GridPos) noexcept {}
+
+    void Hostile::AfterStrike(const bool) noexcept {}
+
     // ----- Enemy -----
 
     Enemy::Enemy(const GridPos position, const EnemyKind kind, const int level)

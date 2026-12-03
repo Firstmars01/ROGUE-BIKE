@@ -237,6 +237,9 @@ export namespace core {
         // Active les adversaires de la salle où se trouve le joueur
         void ActivateHostilesInPlayerRoom();
 
+        // Active hostile s'il ne l'est pas encore et lui donne la case du joueur (début de son compteur)
+        void Activate(Hostile& hostile);
+
         // Fait avancer le compteur de hostile ; s'il est prêt, frappe sa zone (joueur et civils), le relance
         // et le fait sauter
         void UpdateHostile(Hostile& hostile, const Seconds elapsed);
