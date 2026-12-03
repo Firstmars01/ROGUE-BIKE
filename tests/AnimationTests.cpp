@@ -1,4 +1,4 @@
-// Tests unitaires du module ui.animation : durées, trajectoires (glissement, saut, glissade), postures,
+// Tests unitaires du module ui.animation : durées, trajectoires (glissement, saut, glissade), recul, postures,
 // caméra qui suit en douceur et suivi des entités par l'animateur (logique pure, sans raylib).
 #include <catch2/catch_all.hpp>
 #include <vector>
@@ -207,4 +207,37 @@ TEST_CASE("Camera : placee directement la premiere fois et apres Clear", "[anima
     camera.Clear();
     camera.Follow(ScreenPos{0.0f, 0.0f}, Seconds{0.01f});
     CHECK(SamePoint(camera.FocusOr(fallback), ScreenPos{0.0f, 0.0f}));
+}
+
+TEST_CASE("Recul : d'un coup, puis retour en place", "[animation]") {
+    STATIC_REQUIRE(RecoilDistance(Seconds{0.0f}) == recoilDistance);
+    STATIC_REQUIRE(RecoilDistance(recoilDuration) == 0.0f);
+    STATIC_REQUIRE(RecoilDistance(Seconds{-0.1f}) == 0.0f);
+
+    auto animator = TrackedAt(GridPos{2, 2}, MotionKind::Glide);
+    const auto home = GridToScreen(GridPos{2, 2}, origin);
+    // Coup venu de la case de gauche (à l'écran) : recul vers la droite
+    const auto from = ScreenPos{home.x - 10.0f, home.y};
+    animator.Recoil(playerId, from, Seconds{0.0f});
+    CHECK(SamePoint(animator.PositionOf(playerId, home), ScreenPos{home.x + recoilDistance, home.y}));
+    CHECK_FALSE(animator.IsMoving(playerId));   // le recul n'empêche pas d'agir
+
+    animator.Update(recoilDuration);
+    CHECK(SamePoint(animator.PositionOf(playerId, home), home));
+}
+
+TEST_CASE("Recul : attend l'arrivee du coup, ignore les cas invalides", "[animation]") {
+    auto animator = TrackedAt(GridPos{2, 2}, MotionKind::Glide);
+    const auto home = GridToScreen(GridPos{2, 2}, origin);
+    animator.Recoil(playerId, ScreenPos{home.x, home.y - 10.0f}, Seconds{0.3f});
+    CHECK(SamePoint(animator.PositionOf(playerId, home), home));
+    animator.Update(Seconds{0.3f});
+    CHECK(animator.PositionOf(playerId, home).y > home.y);
+
+    // Coup venu de l'entité elle-même ou entité inconnue : rien
+    auto still = TrackedAt(GridPos{2, 2}, MotionKind::Glide);
+    still.Recoil(playerId, home, Seconds{0.0f});
+    still.Recoil(EntityId{99}, ScreenPos{}, Seconds{0.0f});
+    CHECK(SamePoint(still.PositionOf(playerId, home), home));
+    CHECK(SamePoint(still.PositionOf(EntityId{99}, home), home));
 }

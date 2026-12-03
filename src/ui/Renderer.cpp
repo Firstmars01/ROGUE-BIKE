@@ -422,21 +422,22 @@ namespace ui {
         return origin;
     }
 
-    core::GridPos Renderer::CellAt(const ScreenPos screen, const ScreenPos focus) const noexcept {
-        return ScreenToGrid(ScreenToWorld(screen, View(focus)), origin);
+    core::GridPos Renderer::CellAt(const ScreenPos screen, const ScreenPos focus, const ScreenPos shake) const noexcept {
+        return ScreenToGrid(ScreenToWorld(screen, View(focus, shake)), origin);
     }
 
-    CameraView Renderer::View(const ScreenPos focus) const noexcept {
+    CameraView Renderer::View(const ScreenPos focus, const ScreenPos shake) const noexcept {
+        const auto shaken = ScreenPos{screenCenter.x + shake.x, screenCenter.y + shake.y};
         if (zoom == minZoom) {
-            // Vue fixe : le monde est affiché tel quel
-            return CameraView{screenCenter, screenCenter, 1.0f};
+            // Vue fixe : le monde est affiché tel quel (seulement décalé par la secousse)
+            return CameraView{screenCenter, shaken, 1.0f};
         }
-        return CameraView{focus, screenCenter, static_cast<float>(zoom)};
+        return CameraView{focus, shaken, static_cast<float>(zoom)};
     }
 
-    void Renderer::DrawScene(const SceneView& scene, const ScreenPos focus) const {
+    void Renderer::DrawScene(const SceneView& scene, const ScreenPos focus, const ScreenPos shake) const {
         // Tout le monde est dessiné à travers la caméra
-        const auto view = View(focus);
+        const auto view = View(focus, shake);
         BeginMode2D(Camera2D{Vector2{view.offset.x, view.offset.y}, Vector2{view.target.x, view.target.y}, 0.0f, view.zoom});
         DrawWorld(scene);
         DrawEffects(scene.effects);

@@ -22,6 +22,7 @@ import ui.pauseMenu;
 import ui.upgradeMenu;
 import ui.animation;
 import ui.isoMath;
+import ui.impact;
 
 export namespace ui {
 
@@ -84,6 +85,9 @@ export namespace ui {
         // Donne à l'animateur la case réelle de chaque entité (mouvement de chaque type) et oublie les mortes
         void SyncAnimations();
 
+        // Réactions visuelles à la frappe event : secousse, arrêt à l'impact, recul des entités touchées
+        void AddImpact(const core::StrikeEvent& event);
+
         // Renvoie la position affichée du joueur (pixels du monde, en mouvement compris)
         ScreenPos PlayerShownAt() const;
 
@@ -123,6 +127,8 @@ export namespace ui {
         Effects effects;                                  // Créé après le renderer (a besoin de son origine)
         Animator animator;                                // Positions affichées des entités (après le renderer)
         CameraFollow camera;                              // Point suivi par la caméra (rejoint le joueur en douceur)
+        ScreenShake shake;                                // Secousse de l'écran (coups reçus, boss, explosions)
+        HitStop hitStop;                                  // Arrêt à l'impact (la partie se fige un instant)
         std::optional<core::GridPos> hoveredTile;        // Case praticable sous la souris
         std::optional<std::size_t> hoveredButton;        // Bouton d'attaque sous la souris
         bool hoveredDescend{false};                      // Bouton Descendre sous la souris

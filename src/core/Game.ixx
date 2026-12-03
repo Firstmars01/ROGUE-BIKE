@@ -52,6 +52,7 @@ export namespace core {
         GridPos position;   // Position de l'entité touchée (case en haut à gauche pour le boss)
         int damage;         // Dégâts reçus
         HitTarget target;   // Type d'entité touchée
+        EntityId entity{0}; // Identifiant de l'entité touchée (l'interface la fait reculer)
     };
 
     // Frappe qui vient d'avoir lieu (données pour les effets visuels de l'interface)

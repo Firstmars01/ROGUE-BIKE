@@ -1,6 +1,6 @@
 // Module ui.animation (interface) : positions affichées des entités, qui rejoignent leur position réelle
-// en glissant, en sautant ou en fonçant au lieu de s'y téléporter, leur posture (balancement et respiration
-// au repos, inclinaison en mouvement) et la caméra qui suit le joueur en douceur. Logique pure, sans raylib :
+// en glissant, en sautant ou en fonçant au lieu de s'y téléporter, leur recul quand elles sont touchées,
+// leur posture (balancement et respiration au repos, inclinaison en mouvement) et la caméra qui suit le joueur en douceur. Logique pure, sans raylib :
 // la partie (core) déplace les entités d'un coup, l'interface ne fait que les montrer en mouvement.
 // Implémentation : Animation.cpp
 module;
@@ -34,6 +34,8 @@ export namespace ui {
     inline constexpr float breathAmount{0.04f};               // Étirement vertical de la respiration (4 %)
     inline constexpr float tiltDegrees{6.0f};                 // Inclinaison au milieu d'un mouvement (degrés)
     inline constexpr int idlePhases{8};                       // Décalages possibles du repos (pas tous en même temps)
+    inline constexpr float recoilDistance{3.0f};              // Recul d'une entité touchée (pixels)
+    inline constexpr core::Seconds recoilDuration{0.12f};     // Durée du recul (retour compris)
     inline constexpr core::Seconds cameraLag{0.05f};          // Retard de la caméra (à 98 % du chemin en 0,2 s)
     inline constexpr float cameraSnapDistance{0.05f};         // En dessous (pixels), la caméra arrive d'un coup
 
@@ -73,6 +75,16 @@ export namespace ui {
             return 1.0f;
         }
         return motion.elapsed / motion.duration;
+    }
+
+    // Renvoie la distance de recul à l'instant elapsed du recul : recoilDistance d'un coup, puis retour
+    // progressif jusqu'à 0 à recoilDuration (0 avant le coup, instant négatif)
+    constexpr float RecoilDistance(const core::Seconds elapsed) noexcept {
+        if (elapsed < core::Seconds{0.0f} || elapsed >= recoilDuration) {
+            return 0.0f;
+        }
+        const auto left = 1.0f - elapsed / recoilDuration;
+        return recoilDistance * left * left;
     }
 
     // Renvoie la position affichée pendant motion : ligne droite (adoucie à l'arrivée pour le glissement),
@@ -131,6 +143,10 @@ export namespace ui {
         // Le prochain changement de case de l'entité id sera une glissade (recul), quel que soit kind
         void ExpectDash(const core::EntityId id);
 
+        // Fait reculer l'entité id touchée par un coup venu du point from (pixels du monde), après delay
+        // (arrivée du coup). Ignoré si l'entité est inconnue ou si from est sur elle.
+        void Recoil(const core::EntityId id, const ScreenPos from, const core::Seconds delay);
+
         // Fait avancer les mouvements de elapsed (durée négative ignorée)
         void Update(const core::Seconds elapsed);
 
@@ -140,7 +156,8 @@ export namespace ui {
         // Oublie toutes les entités (nouvel étage)
         void Clear() noexcept;
 
-        // Renvoie la position affichée de l'entité id (pixels du monde), ou fallback si elle est inconnue
+        // Renvoie la position affichée de l'entité id (pixels du monde), recul compris : en mouvement, sur le trajet ;
+        // sinon fallback (centre de sa case réelle)
         ScreenPos PositionOf(const core::EntityId id, const ScreenPos fallback) const;
 
         // Indique si l'entité id est en mouvement
@@ -150,11 +167,18 @@ export namespace ui {
         Pose PoseOf(const core::EntityId id) const;
 
     private:
-        // Suivi d'une entité : case réelle, mouvement en cours, glissade attendue
+        // Recul en cours : direction (longueur 1) et temps écoulé (négatif : coup pas encore arrivé)
+        struct Knock {
+            ScreenPos direction{};
+            core::Seconds elapsed{};
+        };
+
+        // Suivi d'une entité : case réelle, mouvement en cours, glissade attendue, recul en cours
         struct Tracked {
             core::GridPos tile{};
             std::optional<Motion> motion{};
             bool dashNext{false};
+            std::optional<Knock> knock{};
         };
 
         ScreenPos origin;

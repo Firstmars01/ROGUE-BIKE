@@ -117,7 +117,7 @@ namespace core {
                 const auto taken = DealDamage(hostile, attack.damage);
                 dealt += taken;
                 Activate(hostile);
-                event.hits.push_back(Hit{hostile.GetPosition(), attack.damage, HitTarget::Hostile});
+                event.hits.push_back(Hit{hostile.GetPosition(), attack.damage, HitTarget::Hostile, hostile.GetId()});
                 ApplyHitEffects(hostile, skill, attackIndex, taken);
             }
         });
@@ -451,7 +451,7 @@ namespace core {
             const auto healthBefore = player->GetHealth();
             player->TakeDamage(attack.damage);
             stats.damageTaken += healthBefore - player->GetHealth();
-            event.hits.push_back(Hit{player->GetPosition(), attack.damage, HitTarget::Player});
+            event.hits.push_back(Hit{player->GetPosition(), attack.damage, HitTarget::Player, player->GetId()});
         }
         StrikeCivilians(event.area, attack.damage, event.hits);
         strikeEvents.push_back(std::move(event));
@@ -515,7 +515,7 @@ namespace core {
         for (auto& civilian : civilians) {
             if (civilian.IsAlive() && Contains(area, civilian.GetPosition())) {
                 civilian.TakeDamage(damage);
-                hits.push_back(Hit{civilian.GetPosition(), damage, HitTarget::Civilian});
+                hits.push_back(Hit{civilian.GetPosition(), damage, HitTarget::Civilian, civilian.GetId()});
                 killed += civilian.IsAlive() ? 0 : 1;
             }
         }

@@ -716,6 +716,11 @@ TEST_CASE("Recul : l'adversaire est pousse d'une case loin du joueur, s'il y a l
         REQUIRE(events.size() == 1);
         REQUIRE(events[0].position == GridPos{12, 3});
         REQUIRE(events[0].entity == game.GetEnemies()[0]->GetId());   // l'interface sait qui glisse
+        // La frappe indique aussi quelle entité a été touchée (l'interface la fait reculer)
+        const auto strikes = game.TakeStrikeEvents();
+        REQUIRE(strikes.size() == 1);
+        REQUIRE(strikes[0].hits.size() == 1);
+        REQUIRE(strikes[0].hits[0].entity == game.GetEnemies()[0]->GetId());
     }
     SECTION("Bord de la salle : il reste en place") {
         auto game = Game{MakeArena(GridPos{12, 2}, {EnemySpawn{GridPos{13, 2}, EnemyKind::Heavy}}), 1,

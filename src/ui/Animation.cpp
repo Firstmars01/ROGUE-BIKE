@@ -61,7 +61,7 @@ namespace ui {
         }
         const auto found = entities.find(id);
         if (found == entities.end()) {
-            entities.emplace(id, Tracked{tile, std::nullopt, false});   // première fois : affichée sur sa case
+            entities.emplace(id, Tracked{tile, std::nullopt, false, std::nullopt});   // première fois : affichée sur sa case
             return;
         }
         auto& tracked = found->second;
@@ -84,6 +84,21 @@ namespace ui {
         }
     }
 
+    void Animator::Recoil(const core::EntityId id, const ScreenPos from, const core::Seconds delay) {
+        const auto found = entities.find(id);
+        if (found == entities.end()) {
+            return;
+        }
+        // Direction : du coup vers l'entité (centre de sa case réelle)
+        const auto at = GridToScreen(found->second.tile, origin);
+        const auto length = std::hypot(at.x - from.x, at.y - from.y);
+        if (length < 0.01f) {
+            return;
+        }
+        const auto start = delay > core::Seconds{0.0f} ? -delay : core::Seconds{0.0f};
+        found->second.knock = Knock{ScreenPos{(at.x - from.x) / length, (at.y - from.y) / length}, start};
+    }
+
     void Animator::Update(const core::Seconds elapsed) {
         if (elapsed <= core::Seconds{0.0f}) {
             return;
@@ -96,6 +111,12 @@ namespace ui {
                 tracked.motion->elapsed += elapsed;
                 if (tracked.motion->elapsed >= tracked.motion->duration) {
                     tracked.motion.reset();   // arrivée
+                }
+            }
+            if (tracked.knock) {
+                tracked.knock->elapsed += elapsed;
+                if (tracked.knock->elapsed >= recoilDuration) {
+                    tracked.knock.reset();    // revenue en place
                 }
             }
         }
@@ -112,10 +133,16 @@ namespace ui {
 
     ScreenPos Animator::PositionOf(const core::EntityId id, const ScreenPos fallback) const {
         const auto found = entities.find(id);
-        if (found == entities.end() || !found->second.motion) {
+        if (found == entities.end()) {
             return fallback;
         }
-        return MotionPosition(*found->second.motion);
+        const auto& tracked = found->second;
+        const auto base = tracked.motion ? MotionPosition(*tracked.motion) : fallback;
+        if (!tracked.knock) {
+            return base;
+        }
+        const auto distance = RecoilDistance(tracked.knock->elapsed);
+        return ScreenPos{base.x + tracked.knock->direction.x * distance, base.y + tracked.knock->direction.y * distance};
     }
 
     Pose Animator::PoseOf(const core::EntityId id) const {

@@ -75,7 +75,7 @@ namespace ui {
         const auto mouse = window.MousePosition();
         hoveredButton = AttackButtonAt(mouse);
         hoveredDescend = game.IsOnOpenExit() && IsDescendButtonAt(mouse);
-        const auto cell = renderer.CellAt(mouse, CameraFocus());
+        const auto cell = renderer.CellAt(mouse, CameraFocus(), shake.Offset());
         const auto onButton = hoveredButton || hoveredDescend;
         hoveredTile = !onButton && game.GetDungeon().grid.IsWalkable(cell) ? std::optional{cell} : std::nullopt;
 
@@ -212,6 +212,8 @@ namespace ui {
         effects.Clear();
         animator.Clear();
         camera.Clear();
+        shake.Clear();
+        hitStop.Clear();
         hoveredDescend = false;
         selectedAttack.reset();
         hoveredDeathButton.reset();
@@ -257,6 +259,21 @@ namespace ui {
         animator.Retain(alive);
     }
 
+    void Application::AddImpact(const core::StrikeEvent& event) {
+        const auto impact = ImpactOf(event);
+        if (impact.shakeDelay) {
+            shake.Kick(*impact.shakeDelay);
+        }
+        if (impact.hitStop) {
+            hitStop.Trigger();
+        }
+        // Chaque entité touchée recule à l'arrivée du coup, à l'opposé de l'attaquant
+        const auto from = GridToScreen(event.origin, renderer.GetOrigin());
+        for (const auto& hit : event.hits) {
+            animator.Recoil(hit.entity, from, Effects::ImpactDelay(event, hit.position));
+        }
+    }
+
     ScreenPos Application::PlayerShownAt() const {
         const auto& player = game.GetPlayer();
         return animator.PositionOf(player.GetId(), GridToScreen(player.GetPosition(), renderer.GetOrigin()));
@@ -274,10 +291,12 @@ namespace ui {
         if (inStartMenu || paused) {
             return;
         }
-        game.Update(elapsed);
-        // Les frappes de cette image (joueur et adversaires) deviennent des effets
+        // Arrêt à l'impact : la partie ne reçoit pas le temps figé ; l'affichage continue avec elapsed
+        game.Update(hitStop.Consume(elapsed));
+        // Les frappes de cette image (joueur et adversaires) deviennent des effets et des réactions
         for (const auto& event : game.TakeStrikeEvents()) {
             effects.Add(event);
+            AddImpact(event);
         }
         // Événements de progression : nouveaux rangs, brûlures, étourdissements, reculs, PV rendus
         for (const auto& event : game.TakeSkillEvents()) {
@@ -295,6 +314,7 @@ namespace ui {
         SyncAnimations();
         animator.Update(elapsed);
         camera.Follow(PlayerShownAt(), elapsed);
+        shake.Update(elapsed);
         if (game.GetState() == core::GameState::GameOver) {
             timeSinceDeath += elapsed;
         }
@@ -334,7 +354,7 @@ namespace ui {
 
         renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), character, game.GetEnemies(), game.GetCivilians(),
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
-                                     hoveredTile, effects, animator}, CameraFocus());
+                                     hoveredTile, effects, animator}, CameraFocus(), shake.Offset());
         if (inStartMenu) {
             DrawStartMenu(roster, static_cast<std::size_t>(character), hoveredCard, hoveredStartButton);
             for (auto index = std::size_t{0}; index < core::allCharacters.size(); ++index) {
