@@ -1,6 +1,8 @@
 // Module ui.animation (interface) : positions affichées des entités, qui rejoignent leur position réelle
-// en glissant, en sautant ou en fonçant au lieu de s'y téléporter. Logique pure, sans raylib : la partie (core)
-// déplace les entités d'un coup, l'interface ne fait que les montrer en mouvement. Implémentation : Animation.cpp
+// en glissant, en sautant ou en fonçant au lieu de s'y téléporter, leur posture (balancement et respiration
+// au repos, inclinaison en mouvement) et la caméra qui suit le joueur en douceur. Logique pure, sans raylib :
+// la partie (core) déplace les entités d'un coup, l'interface ne fait que les montrer en mouvement.
+// Implémentation : Animation.cpp
 module;
 import std;
 
@@ -25,6 +27,22 @@ export namespace ui {
     inline constexpr float hopHeight{10.0f};                  // Hauteur d'un saut (pixels)
     inline constexpr core::Seconds dashStepDuration{0.04f};   // Durée d'une glissade, par case
     inline constexpr int maxDashTiles{40};                    // Garde-fou : distance comptée au plus
+
+    inline constexpr core::Seconds bobPeriod{1.0f};           // Période du balancement au repos
+    inline constexpr float bobHeight{1.5f};                   // Hauteur du balancement (pixels)
+    inline constexpr core::Seconds breathPeriod{2.0f};        // Période de la respiration (multiple de bobPeriod)
+    inline constexpr float breathAmount{0.04f};               // Étirement vertical de la respiration (4 %)
+    inline constexpr float tiltDegrees{6.0f};                 // Inclinaison au milieu d'un mouvement (degrés)
+    inline constexpr int idlePhases{8};                       // Décalages possibles du repos (pas tous en même temps)
+    inline constexpr core::Seconds cameraLag{0.05f};          // Retard de la caméra (à 98 % du chemin en 0,2 s)
+    inline constexpr float cameraSnapDistance{0.05f};         // En dessous (pixels), la caméra arrive d'un coup
+
+    // Posture d'une entité à dessiner (données seulement)
+    struct Pose {
+        float lift{0.0f};      // Hauteur au-dessus du sol (pixels)
+        float stretch{1.0f};   // Étirement vertical (la largeur varie à l'inverse : 2 - stretch)
+        float tilt{0.0f};      // Inclinaison autour des pieds (degrés, positif = sens horaire)
+    };
 
     // Mouvement en cours d'une entité, en pixels du monde (données seulement)
     struct Motion {
@@ -70,6 +88,35 @@ export namespace ui {
         };
     }
 
+    // Renvoie la posture au repos de l'entité id à l'instant clock : balancement de bobHeight pixels
+    // et respiration de breathAmount, décalés selon id pour que les entités ne bougent pas toutes ensemble
+    Pose IdlePose(const core::Seconds clock, const core::EntityId id);
+
+    // Renvoie l'inclinaison pendant motion : penchée vers l'avant (sens du déplacement à l'écran),
+    // au plus tiltDegrees au milieu du mouvement, droite au départ et à l'arrivée
+    float MotionTilt(const Motion& motion);
+
+    // Renvoie la position de la caméra après elapsed, en rapprochant current de target
+    // (rattrapage exponentiel de constante cameraLag ; arrivée d'un coup à moins de cameraSnapDistance)
+    ScreenPos FollowStep(const ScreenPos current, const ScreenPos target, const core::Seconds elapsed);
+
+    // Point du monde suivi par la caméra, qui rejoint sa cible en douceur
+    class CameraFollow {
+    public:
+        // Rapproche la caméra de target pendant elapsed (la première fois, elle y est placée directement ;
+        // durée négative ignorée)
+        void Follow(const ScreenPos target, const core::Seconds elapsed);
+
+        // Renvoie le point suivi, ou fallback si la caméra n'a encore rien suivi
+        ScreenPos FocusOr(const ScreenPos fallback) const noexcept;
+
+        // Oublie le point suivi (nouvel étage : la caméra se replace d'un coup)
+        void Clear() noexcept;
+
+    private:
+        std::optional<ScreenPos> focus{};
+    };
+
     // Positions affichées des entités, repérées par leur identifiant
     class Animator {
     public:
@@ -99,6 +146,9 @@ export namespace ui {
         // Indique si l'entité id est en mouvement
         bool IsMoving(const core::EntityId id) const;
 
+        // Renvoie la posture de l'entité id : inclinée en mouvement, sinon balancement et respiration au repos
+        Pose PoseOf(const core::EntityId id) const;
+
     private:
         // Suivi d'une entité : case réelle, mouvement en cours, glissade attendue
         struct Tracked {
@@ -109,6 +159,7 @@ export namespace ui {
 
         ScreenPos origin;
         std::map<core::EntityId, Tracked> entities{};
+        core::Seconds clock{};   // Horloge du repos, ramenée dans [0, breathPeriod[ (bornée)
     };
 
 }

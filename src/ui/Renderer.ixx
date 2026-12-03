@@ -29,22 +29,23 @@ export namespace ui {
         Renderer(const Renderer&) = delete;
         Renderer& operator=(const Renderer&) = delete;
 
-        // Dessine la scène à travers la caméra (zoom, centrée sur le joueur à partir de x2),
+        // Dessine la scène à travers la caméra (zoom, centrée sur focus, point du monde, à partir de x2),
         // dans l'ordre du peintre (x + y croissant) : pavés (salles), asphalte (couloirs),
         // immeubles (transparents s'ils cachent une entité ou la case visée) ou trottoirs (murs),
         // plaque d'égout (départ), métro (sortie), quadrillage, surcouches de la scène (déplacement,
         // visée, zones de frappe, survol), personnages (motard, grisé s'il est immobilisé ; voyous en trottinette
         // ou en rollers ; joggeurs civils ; boss sur ses 2x2 cases avec son sprite (cycliste, policier, mamie ou voiture, étoiles si la voiture est étourdie) ; rouge quand ils clignotent après un coup),
         // barres de vie et compteurs de frappe, puis effets des attaques et chiffres de dégâts par-dessus.
-        // Le joueur regarde vers la case visée, les adversaires vers le joueur.
+        // Le joueur regarde vers la case visée, les adversaires vers le joueur. Les personnages sont dessinés
+        // à leur position et dans leur posture animées (scene.animator).
         // À appeler entre Window::BeginFrame() et Window::EndFrame().
-        void DrawScene(const SceneView& scene) const;
+        void DrawScene(const SceneView& scene, const ScreenPos focus) const;
 
         // Dessine le sprite du personnage kind centré sur center (coordonnées du canevas, hors caméra),
         // agrandi scale fois (aperçu du menu de démarrage)
         void DrawCharacterPreview(const core::CharacterKind kind, const ScreenPos center, const float scale) const;
 
-        // Paliers de zoom : x1 = vue fixe de toute la carte ; à partir de x2, caméra centrée sur le joueur
+        // Paliers de zoom : x1 = vue fixe de toute la carte ; à partir de x2, caméra centrée sur le point suivi
         static constexpr int minZoom{1};
         static constexpr int maxZoom{4};
 
@@ -61,16 +62,16 @@ export namespace ui {
         ScreenPos GetOrigin() const noexcept;
 
         // Renvoie la case située sous le point screen (coordonnées du canevas), en tenant compte du zoom ;
-        // focus : case suivie par la caméra (le joueur). Le résultat peut être hors de la carte.
-        core::GridPos CellAt(const ScreenPos screen, const core::GridPos focus) const noexcept;
+        // focus : point du monde suivi par la caméra (même valeur que pour DrawScene). Le résultat peut être hors de la carte.
+        core::GridPos CellAt(const ScreenPos screen, const ScreenPos focus) const noexcept;
 
         // Textures chargées (définies dans Renderer.cpp : opaques en dehors de ce fichier)
         struct Sprites;
 
     private:
 
-        // Renvoie la vue de la caméra : fixe à x1, centrée sur la case focus à partir de x2
-        CameraView View(const core::GridPos focus) const noexcept;
+        // Renvoie la vue de la caméra : fixe à x1, centrée sur le point du monde focus à partir de x2
+        CameraView View(const ScreenPos focus) const noexcept;
 
         // Dessine la scène en coordonnées du monde (appelée entre BeginMode2D et EndMode2D)
         void DrawWorld(const SceneView& scene) const;

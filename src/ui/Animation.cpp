@@ -6,6 +6,53 @@ module ui.animation;
 
 namespace ui {
 
+    namespace {
+        constexpr float fullTurn{2.0f * std::numbers::pi_v<float>};
+
+        // Renvoie la part (0 à 1) de period déjà écoulée à l'instant time, décalée de shift (0 à 1)
+        float Cycle(const core::Seconds time, const core::Seconds period, const float shift) {
+            const auto turns = time / period + shift;
+            return turns - std::floor(turns);
+        }
+    }
+
+    Pose IdlePose(const core::Seconds clock, const core::EntityId id) {
+        const auto shift = static_cast<float>(id % idlePhases) / static_cast<float>(idlePhases);
+        // Balancement : 0 en bas, bobHeight en haut ; respiration : étirement autour de 1
+        const auto bob = 0.5f - 0.5f * std::cos(fullTurn * Cycle(clock, bobPeriod, shift));
+        const auto breath = std::sin(fullTurn * Cycle(clock, breathPeriod, shift));
+        return Pose{bobHeight * bob, 1.0f + breathAmount * breath, 0.0f};
+    }
+
+    float MotionTilt(const Motion& motion) {
+        const auto dx = motion.to.x - motion.from.x;
+        const auto direction = dx > 0.0f ? 1.0f : (dx < 0.0f ? -1.0f : 0.0f);
+        return tiltDegrees * direction * std::sin(std::numbers::pi_v<float> * MotionProgress(motion));
+    }
+
+    ScreenPos FollowStep(const ScreenPos current, const ScreenPos target, const core::Seconds elapsed) {
+        if (elapsed <= core::Seconds{0.0f}) {
+            return current;
+        }
+        // Part du chemin parcourue pendant elapsed (ne dépend pas du nombre d'images par seconde)
+        const auto part = 1.0f - std::exp(-(elapsed / cameraLag));
+        const auto next = ScreenPos{current.x + (target.x - current.x) * part, current.y + (target.y - current.y) * part};
+        const auto remaining = std::hypot(target.x - next.x, target.y - next.y);
+        return remaining < cameraSnapDistance ? target : next;
+    }
+
+    void CameraFollow::Follow(const ScreenPos target, const core::Seconds elapsed) {
+        focus = focus ? FollowStep(*focus, target, elapsed) : target;
+    }
+
+    ScreenPos CameraFollow::FocusOr(const ScreenPos fallback) const noexcept {
+        return focus.value_or(fallback);
+    }
+
+    void CameraFollow::Clear() noexcept {
+        focus.reset();
+    }
+
     Animator::Animator(const ScreenPos origin) : origin{origin} {}
 
     void Animator::Track(const core::EntityId id, const core::GridPos tile, const MotionKind kind) {
@@ -41,6 +88,8 @@ namespace ui {
         if (elapsed <= core::Seconds{0.0f}) {
             return;
         }
+        // Horloge du repos bornée : les postures se répètent toutes les breathPeriod
+        clock = core::Seconds{std::fmod((clock + elapsed).count(), breathPeriod.count())};
         for (auto& entry : entities) {
             auto& tracked = entry.second;
             if (tracked.motion) {
@@ -58,6 +107,7 @@ namespace ui {
 
     void Animator::Clear() noexcept {
         entities.clear();
+        clock = core::Seconds{0.0f};
     }
 
     ScreenPos Animator::PositionOf(const core::EntityId id, const ScreenPos fallback) const {
@@ -66,6 +116,14 @@ namespace ui {
             return fallback;
         }
         return MotionPosition(*found->second.motion);
+    }
+
+    Pose Animator::PoseOf(const core::EntityId id) const {
+        const auto found = entities.find(id);
+        if (found != entities.end() && found->second.motion) {
+            return Pose{0.0f, 1.0f, MotionTilt(*found->second.motion)};
+        }
+        return IdlePose(clock, id);
     }
 
     bool Animator::IsMoving(const core::EntityId id) const {

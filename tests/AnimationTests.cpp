@@ -1,5 +1,5 @@
-// Tests unitaires du module ui.animation : durées, trajectoires (glissement, saut, glissade)
-// et suivi des entités par l'animateur (logique pure, sans raylib).
+// Tests unitaires du module ui.animation : durées, trajectoires (glissement, saut, glissade), postures,
+// caméra qui suit en douceur et suivi des entités par l'animateur (logique pure, sans raylib).
 #include <catch2/catch_all.hpp>
 #include <vector>
 
@@ -120,4 +120,91 @@ TEST_CASE("Animateur : entrees invalides ignorees, entites mortes oubliees", "[a
     animator.Track(playerId, GridPos{9, 8}, MotionKind::Glide);
     animator.Clear();
     CHECK_FALSE(animator.IsMoving(playerId));
+}
+
+TEST_CASE("Repos : balancement borne, respiration autour de 1, decalage selon l'identifiant", "[animation]") {
+    const auto id = GENERATE(range(EntityId{1}, EntityId{50}));
+    for (auto step = 0; step <= 40; ++step) {
+        const auto pose = IdlePose(breathPeriod * (static_cast<float>(step) / 40.0f), id);
+        CHECK(pose.lift >= -0.001f);
+        CHECK(pose.lift <= bobHeight + 0.001f);
+        CHECK(pose.stretch >= 1.0f - breathAmount - 0.001f);
+        CHECK(pose.stretch <= 1.0f + breathAmount + 0.001f);
+        CHECK(pose.tilt == 0.0f);
+    }
+    // Deux entités voisines ne sont pas dans la même posture au même instant
+    CHECK(IdlePose(Seconds{0.0f}, id).lift != Catch::Approx(IdlePose(Seconds{0.0f}, id + 1).lift));
+}
+
+TEST_CASE("Repos : la posture se repete toutes les breathPeriod", "[animation]") {
+    const auto early = IdlePose(Seconds{0.3f}, EntityId{3});
+    const auto later = IdlePose(Seconds{0.3f} + breathPeriod, EntityId{3});
+    CHECK(early.lift == Catch::Approx(later.lift).margin(0.001));
+    CHECK(early.stretch == Catch::Approx(later.stretch).margin(0.001));
+}
+
+TEST_CASE("Inclinaison : vers le sens du mouvement, maximale au milieu, nulle aux extremites", "[animation]") {
+    auto right = Motion{ScreenPos{0.0f, 0.0f}, ScreenPos{32.0f, 16.0f}, MotionKind::Glide, glideDuration, Seconds{0.0f}};
+    CHECK(MotionTilt(right) == Catch::Approx(0.0f).margin(0.001));
+    right.elapsed = glideDuration / 2.0f;
+    CHECK(MotionTilt(right) == Catch::Approx(tiltDegrees));
+    right.elapsed = glideDuration;
+    CHECK(MotionTilt(right) == Catch::Approx(0.0f).margin(0.001));
+
+    const auto left = Motion{ScreenPos{32.0f, 0.0f}, ScreenPos{0.0f, 16.0f}, MotionKind::Glide, glideDuration,
+                             glideDuration / 2.0f};
+    CHECK(MotionTilt(left) == Catch::Approx(-tiltDegrees));
+    // Mouvement vertical à l'écran : pas d'inclinaison
+    const auto down = Motion{ScreenPos{0.0f, 0.0f}, ScreenPos{0.0f, 32.0f}, MotionKind::Glide, glideDuration,
+                             glideDuration / 2.0f};
+    CHECK(MotionTilt(down) == 0.0f);
+}
+
+TEST_CASE("Posture : inclinee en mouvement, au repos sinon", "[animation]") {
+    auto animator = TrackedAt(GridPos{2, 2}, MotionKind::Glide);
+    animator.Track(playerId, GridPos{3, 2}, MotionKind::Glide);
+    animator.Update(glideDuration / 2.0f);
+    CHECK(animator.PoseOf(playerId).tilt != 0.0f);
+    CHECK(animator.PoseOf(playerId).lift == 0.0f);
+
+    animator.Update(glideDuration);
+    CHECK(animator.PoseOf(playerId).tilt == 0.0f);
+}
+
+TEST_CASE("Camera : rejoint sa cible en 0,2 s, quel que soit le nombre d'images", "[animation]") {
+    const auto start = ScreenPos{0.0f, 0.0f};
+    const auto target = ScreenPos{64.0f, 32.0f};
+    // Une seule grande image ou 12 petites (60 images/s) : même trajet
+    const auto oneStep = FollowStep(start, target, Seconds{0.1f});
+    auto manySteps = start;
+    for (auto frame = 0; frame < 6; ++frame) {
+        manySteps = FollowStep(manySteps, target, Seconds{0.1f / 6.0f});
+    }
+    CHECK(SamePoint(oneStep, manySteps));
+
+    // Après 0,2 s : à plus de 98 % du chemin ; puis arrivée exacte
+    const auto after = FollowStep(start, target, Seconds{0.2f});
+    CHECK(after.x > 0.98f * target.x);
+    CHECK(SamePoint(FollowStep(after, target, Seconds{1.0f}), target));
+
+    // Durée négative ou nulle : la caméra ne bouge pas
+    CHECK(SamePoint(FollowStep(start, target, Seconds{-1.0f}), start));
+    CHECK(SamePoint(FollowStep(start, target, Seconds{0.0f}), start));
+}
+
+TEST_CASE("Camera : placee directement la premiere fois et apres Clear", "[animation]") {
+    auto camera = CameraFollow{};
+    const auto fallback = ScreenPos{5.0f, 5.0f};
+    CHECK(SamePoint(camera.FocusOr(fallback), fallback));
+
+    camera.Follow(ScreenPos{100.0f, 50.0f}, Seconds{0.0f});
+    CHECK(SamePoint(camera.FocusOr(fallback), ScreenPos{100.0f, 50.0f}));
+
+    camera.Follow(ScreenPos{200.0f, 50.0f}, Seconds{0.01f});
+    CHECK(camera.FocusOr(fallback).x > 100.0f);
+    CHECK(camera.FocusOr(fallback).x < 200.0f);
+
+    camera.Clear();
+    camera.Follow(ScreenPos{0.0f, 0.0f}, Seconds{0.01f});
+    CHECK(SamePoint(camera.FocusOr(fallback), ScreenPos{0.0f, 0.0f}));
 }

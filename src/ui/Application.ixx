@@ -21,6 +21,7 @@ import ui.startMenu;
 import ui.pauseMenu;
 import ui.upgradeMenu;
 import ui.animation;
+import ui.isoMath;
 
 export namespace ui {
 
@@ -83,6 +84,12 @@ export namespace ui {
         // Donne à l'animateur la case réelle de chaque entité (mouvement de chaque type) et oublie les mortes
         void SyncAnimations();
 
+        // Renvoie la position affichée du joueur (pixels du monde, en mouvement compris)
+        ScreenPos PlayerShownAt() const;
+
+        // Renvoie le point du monde suivi par la caméra (le même pour le dessin et pour la case sous la souris)
+        ScreenPos CameraFocus() const;
+
         // Indique si l'écran de mort est affiché (1 s après la mort)
         bool IsDeathScreenShown() const noexcept;
 
@@ -115,6 +122,7 @@ export namespace ui {
         Renderer renderer;
         Effects effects;                                  // Créé après le renderer (a besoin de son origine)
         Animator animator;                                // Positions affichées des entités (après le renderer)
+        CameraFollow camera;                              // Point suivi par la caméra (rejoint le joueur en douceur)
         std::optional<core::GridPos> hoveredTile;        // Case praticable sous la souris
         std::optional<std::size_t> hoveredButton;        // Bouton d'attaque sous la souris
         bool hoveredDescend{false};                      // Bouton Descendre sous la souris

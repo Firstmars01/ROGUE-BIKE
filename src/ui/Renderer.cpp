@@ -44,18 +44,22 @@ namespace ui {
         }
 
         // Dessine le sprite debout, pieds posés sur ground ; flipped : retourné horizontalement
-        // (les personnages regardent vers la droite par défaut) ; tint : teinte
-        void DrawStanding(const ScreenPos ground, const bool flipped, const Color tint) const {
-            const auto width = static_cast<float>(texture.width);
-            const auto height = static_cast<float>(texture.height);
-            DrawInto(Rectangle{ground.x - width / 2.0f, ground.y - height, width, height}, flipped, tint);
+        // (les personnages regardent vers la droite par défaut) ; tint : teinte ; pose : soulevé, étiré et
+        // incliné autour des pieds
+        void DrawStanding(const ScreenPos ground, const bool flipped, const Color tint, const Pose& pose) const {
+            const auto width = static_cast<float>(texture.width) * (2.0f - pose.stretch);
+            const auto height = static_cast<float>(texture.height) * pose.stretch;
+            // Le point d'ancrage (milieu du bas du sprite) est placé sur les pieds : la rotation se fait autour
+            DrawInto(Rectangle{ground.x, ground.y - pose.lift, width, height}, Vector2{width / 2.0f, height}, pose.tilt,
+                     flipped, tint);
         }
 
         // Dessine le sprite centré sur center, agrandi scale fois ; flipped : retourné ; tint : teinte
         void DrawCentered(const ScreenPos center, const float scale, const bool flipped, const Color tint) const {
             const auto width = static_cast<float>(texture.width) * scale;
             const auto height = static_cast<float>(texture.height) * scale;
-            DrawInto(Rectangle{center.x - width / 2.0f, center.y - height / 2.0f, width, height}, flipped, tint);
+            DrawInto(Rectangle{center.x - width / 2.0f, center.y - height / 2.0f, width, height}, Vector2{0.0f, 0.0f},
+                     0.0f, flipped, tint);
         }
 
         // Renvoie la hauteur du sprite en pixels
@@ -64,12 +68,14 @@ namespace ui {
         }
 
     private:
-        // Dessine toute l'image dans destination (retournée si flipped, teintée par tint)
-        void DrawInto(const Rectangle destination, const bool flipped, const Color tint) const {
+        // Dessine toute l'image dans destination, ancrée en anchor (relatif à destination) et tournée de rotation
+        // degrés autour de ce point (retournée si flipped, teintée par tint)
+        void DrawInto(const Rectangle destination, const Vector2 anchor, const float rotation, const bool flipped,
+                      const Color tint) const {
             const auto width = static_cast<float>(texture.width);
             // Largeur négative dans le rectangle source : raylib dessine l'image en miroir
             const auto source = Rectangle{0.0f, 0.0f, flipped ? -width : width, static_cast<float>(texture.height)};
-            DrawTexturePro(texture, source, destination, Vector2{0.0f, 0.0f}, 0.0f, tint);
+            DrawTexturePro(texture, source, destination, anchor, rotation, tint);
         }
 
         Texture2D texture;
@@ -283,11 +289,12 @@ namespace ui {
 
         // Dessine entity avec sprite posé sur ground (retourné si flipped, teinté par tint), sa barre de vie
         // au-dessus et, si countdown est fourni, le temps avant sa prochaine frappe au-dessus de la barre
-        void DrawCharacter(const ScreenPos ground, const core::Entity& entity, const TileSprite& sprite,
-                           const bool flipped, const Color tint, const HealthBarStyle& bar,
+        void DrawCharacter(const Animator& animator, const ScreenPos ground, const core::Entity& entity,
+                           const TileSprite& sprite, const bool flipped, const Color tint, const HealthBarStyle& bar,
                            const std::optional<core::Seconds> countdown = std::nullopt) {
             const auto feet = ScreenPos{ground.x, ground.y + footOffset};
-            sprite.DrawStanding(feet, flipped, tint);
+            // Posture animée (repos ou mouvement) ; la barre de vie reste fixe au-dessus des pieds
+            sprite.DrawStanding(feet, flipped, tint, animator.PoseOf(entity.GetId()));
 
             const auto ratio = static_cast<float>(entity.GetHealth()) / static_cast<float>(entity.GetMaxHealth());
             const auto left = feet.x - bar.width / 2.0f;
@@ -344,7 +351,7 @@ namespace ui {
                     const auto& player = scene.player;
                     const auto shown = ShownAt(scene, player, center);
                     const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < shown.x;
-                    DrawCharacter(shown, player, sprites.CharacterAt(scene.character), facesLeft,
+                    DrawCharacter(scene.animator, shown, player, sprites.CharacterAt(scene.character), facesLeft,
                                   TintAt(scene.effects, player.GetPosition(), player.IsLocked() ? lockedTint : WHITE), playerBar);
                     break;
                 }
@@ -352,14 +359,14 @@ namespace ui {
                     const auto& enemy = *scene.enemies[occupant.index];
                     const auto shown = ShownAt(scene, enemy, center);
                     const auto& sprite = enemy.GetKind() == core::EnemyKind::Fast ? sprites.fastEnemy : sprites.heavyEnemy;
-                    DrawCharacter(shown, enemy, sprite, playerScreenX < shown.x, TintAt(scene.effects, enemy.GetPosition(), WHITE),
+                    DrawCharacter(scene.animator, shown, enemy, sprite, playerScreenX < shown.x, TintAt(scene.effects, enemy.GetPosition(), WHITE),
                                   enemyBar, CountdownOf(enemy));
                     break;
                 }
                 case OccupantKind::Civilian: {
                     const auto& civilian = scene.civilians[occupant.index];
                     const auto shown = ShownAt(scene, civilian, center);
-                    DrawCharacter(shown, civilian, sprites.civilian, playerScreenX < shown.x,
+                    DrawCharacter(scene.animator, shown, civilian, sprites.civilian, playerScreenX < shown.x,
                                   TintAt(scene.effects, civilian.GetPosition(), WHITE), civilianBar);
                     break;
                 }
@@ -372,7 +379,7 @@ namespace ui {
                     const auto last = ScreenPos{center.x + first.x - logicalFirst.x, center.y + first.y - logicalFirst.y};
                     const auto middle = ScreenPos{(first.x + last.x) / 2.0f, (first.y + last.y) / 2.0f};
                     const auto& sprite = sprites.BossAt(boss.GetKind());
-                    DrawCharacter(middle, boss, sprite, playerScreenX < middle.x,
+                    DrawCharacter(scene.animator, middle, boss, sprite, playerScreenX < middle.x,
                                   TintAt(scene.effects, boss.GetPosition(), WHITE), bossBar, CountdownOf(boss));
                     // Voiture étourdie contre le mur : étoiles au-dessus d'elle
                     if (boss.IsDazed()) {
@@ -415,21 +422,21 @@ namespace ui {
         return origin;
     }
 
-    core::GridPos Renderer::CellAt(const ScreenPos screen, const core::GridPos focus) const noexcept {
+    core::GridPos Renderer::CellAt(const ScreenPos screen, const ScreenPos focus) const noexcept {
         return ScreenToGrid(ScreenToWorld(screen, View(focus)), origin);
     }
 
-    CameraView Renderer::View(const core::GridPos focus) const noexcept {
+    CameraView Renderer::View(const ScreenPos focus) const noexcept {
         if (zoom == minZoom) {
             // Vue fixe : le monde est affiché tel quel
             return CameraView{screenCenter, screenCenter, 1.0f};
         }
-        return CameraView{GridToScreen(focus, origin), screenCenter, static_cast<float>(zoom)};
+        return CameraView{focus, screenCenter, static_cast<float>(zoom)};
     }
 
-    void Renderer::DrawScene(const SceneView& scene) const {
+    void Renderer::DrawScene(const SceneView& scene, const ScreenPos focus) const {
         // Tout le monde est dessiné à travers la caméra
-        const auto view = View(scene.player.GetPosition());
+        const auto view = View(focus);
         BeginMode2D(Camera2D{Vector2{view.offset.x, view.offset.y}, Vector2{view.target.x, view.target.y}, 0.0f, view.zoom});
         DrawWorld(scene);
         DrawEffects(scene.effects);

@@ -75,7 +75,7 @@ namespace ui {
         const auto mouse = window.MousePosition();
         hoveredButton = AttackButtonAt(mouse);
         hoveredDescend = game.IsOnOpenExit() && IsDescendButtonAt(mouse);
-        const auto cell = renderer.CellAt(mouse, game.GetPlayer().GetPosition());
+        const auto cell = renderer.CellAt(mouse, CameraFocus());
         const auto onButton = hoveredButton || hoveredDescend;
         hoveredTile = !onButton && game.GetDungeon().grid.IsWalkable(cell) ? std::optional{cell} : std::nullopt;
 
@@ -211,6 +211,7 @@ namespace ui {
         preloader.Prepare(NextLevelSeed());
         effects.Clear();
         animator.Clear();
+        camera.Clear();
         hoveredDescend = false;
         selectedAttack.reset();
         hoveredDeathButton.reset();
@@ -256,6 +257,15 @@ namespace ui {
         animator.Retain(alive);
     }
 
+    ScreenPos Application::PlayerShownAt() const {
+        const auto& player = game.GetPlayer();
+        return animator.PositionOf(player.GetId(), GridToScreen(player.GetPosition(), renderer.GetOrigin()));
+    }
+
+    ScreenPos Application::CameraFocus() const {
+        return camera.FocusOr(PlayerShownAt());
+    }
+
     bool Application::IsDeathScreenShown() const noexcept {
         return timeSinceDeath >= deathScreenDelay;
     }
@@ -284,6 +294,7 @@ namespace ui {
         // Mouvements affichés : nouvelles cases de cette image, puis avancement (ils continuent pendant un choix de bonus)
         SyncAnimations();
         animator.Update(elapsed);
+        camera.Follow(PlayerShownAt(), elapsed);
         if (game.GetState() == core::GameState::GameOver) {
             timeSinceDeath += elapsed;
         }
@@ -323,7 +334,7 @@ namespace ui {
 
         renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), character, game.GetEnemies(), game.GetCivilians(),
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
-                                     hoveredTile, effects, animator});
+                                     hoveredTile, effects, animator}, CameraFocus());
         if (inStartMenu) {
             DrawStartMenu(roster, static_cast<std::size_t>(character), hoveredCard, hoveredStartButton);
             for (auto index = std::size_t{0}; index < core::allCharacters.size(); ++index) {
