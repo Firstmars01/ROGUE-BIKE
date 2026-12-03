@@ -42,7 +42,10 @@ export namespace core {
         SpikedBat,
         Wrench,
         EngineRoar,
-        FuelCan
+        FuelCan,
+        PoliceShot,
+        CaneStrike,
+        CarCharge
     };
 
     // Caractéristiques d'une attaque (données seulement)
@@ -89,6 +92,10 @@ export namespace core {
     inline constexpr Attack knifeStab{AttackId::KnifeStab, "Couteau", 8, 0, AreaShape::Square, 1, Seconds{2.0f}, Seconds{0.0f}};
     inline constexpr Attack batSwing{AttackId::BatSwing, "Batte", 25, 0, AreaShape::Square, 2, Seconds{5.0f}, Seconds{0.0f}};
     inline constexpr Attack shockwave{AttackId::Shockwave, "Onde de choc", 40, 0, AreaShape::Square, 3, Seconds{4.0f}, Seconds{0.0f}};
+    // Attaques des autres boss (zone autour d'eux pour l'instant ; leurs patrons sont dans core.bossPatterns)
+    inline constexpr Attack policeShot{AttackId::PoliceShot, "Tir", 35, 0, AreaShape::Square, 2, Seconds{3.0f}, Seconds{0.0f}};
+    inline constexpr Attack caneStrike{AttackId::CaneStrike, "Canne", 10, 0, AreaShape::Square, 1, Seconds{1.5f}, Seconds{0.0f}};
+    inline constexpr Attack carCharge{AttackId::CarCharge, "Charge", 60, 0, AreaShape::Square, 1, Seconds{5.0f}, Seconds{0.0f}};
 
     // Renvoie la distance entre a et b en cases, diagonales comprises (distance de Tchebychev)
     int ChebyshevDistance(const GridPos a, const GridPos b) noexcept;

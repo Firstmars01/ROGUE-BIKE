@@ -47,7 +47,7 @@ namespace ui {
             std::format("Degats infliges : {}", stats.damageDealt),
             std::format("Degats recus : {}", stats.damageTaken),
             std::format("Temps survecu : {}", FormatDuration(stats.survivalTime)),
-            std::format("Chefs de gang vaincus : {}", stats.bossesDefeated)
+            std::format("Boss vaincus : {}", stats.bossesDefeated)
         };
     }
 

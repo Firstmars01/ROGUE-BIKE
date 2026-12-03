@@ -1,6 +1,6 @@
 // Module core.entities (interface) : entités du jeu.
 // Entity (abstraite) -> Player (abstraite, personnages dans core.characters) ; Entity -> Civilian ; Entity -> Hostile (abstraite, attaque à compteur,
-// étourdissement et brûlure) -> Enemy, Boss. Le joueur garde la progression de ses attaques (core.skills).
+// étourdissement et brûlure) -> Enemy (et Boss, dans core.bosses). Le joueur garde la progression de ses attaques (core.skills).
 // Implémentation : Entities.cpp
 module;
 import std;
@@ -256,24 +256,6 @@ export namespace core {
 
     private:
         EnemyKind kind;
-    };
-
-    // Boss : garde la bouche de métro, occupe un carré de size x size cases.
-    // Sa position (GetPosition) est la case en haut à gauche du carré.
-    class Boss final : public Hostile {
-    public:
-        static constexpr int size{2};
-        static constexpr int startHealth{1000};
-        static constexpr int preferredDistance{3};        // Portée de l'onde de choc
-
-        // Crée le boss avec topLeft comme case en haut à gauche ; PV et dégâts adaptés à l'étage level
-        explicit Boss(const GridPos topLeft, const int level = 1);
-
-        // Renvoie "Chef de gang"
-        std::string GetName() const override;
-
-        // Renvoie les size x size cases occupées
-        std::vector<GridPos> OccupiedTiles() const override;
     };
 
 }

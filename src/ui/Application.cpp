@@ -195,7 +195,10 @@ namespace ui {
     void Application::StartLevel(const int newLevel, const core::GameStats carriedStats,
                                  const core::Player::Skills& carriedSkills) {
         const auto seed = core::Game::SeedForLevel(newLevel);
-        game = core::Game{preloader.Take(seed), seed, character, newLevel, carriedStats, carriedSkills};
+        // Boss tiré au hasard à chaque lancement d'un étage, jamais le même deux fois de suite
+        const auto bossKind = core::DrawBoss(lastBoss, bossRandom);
+        lastBoss = bossKind;
+        game = core::Game{preloader.Take(seed), seed, character, newLevel, carriedStats, carriedSkills, bossKind};
         preloader.Prepare(NextLevelSeed());
         effects.Clear();
         hoveredDescend = false;

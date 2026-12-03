@@ -9,6 +9,7 @@ module ui.renderer;
 import core.attacks;
 import core.dungeonGenerator;
 import core.entities;
+import core.bosses;
 import core.game;
 
 namespace ui {

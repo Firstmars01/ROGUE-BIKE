@@ -8,6 +8,7 @@
 import core.grid;
 import core.dungeonGenerator;
 import core.entities;
+import core.bosses;
 import core.characters;
 import ui.isoMath;
 import ui.effects;
@@ -43,7 +44,7 @@ TEST_CASE("SceneIndex range les surcouches, les rues et les entites par case", "
     auto enemies = std::vector<std::unique_ptr<Enemy>>{};
     enemies.push_back(std::make_unique<Enemy>(GridPos{4, 1}, EnemyKind::Fast));
     const auto civilians = std::vector<Civilian>{};
-    const auto boss = std::optional<Boss>{};
+    const auto boss = std::unique_ptr<Boss>{};
     const auto reachable = std::vector<GridPos>{GridPos{2, 1}};
     const auto none = std::vector<GridPos>{};
     const auto effects = Effects{ScreenPos{}, 1};

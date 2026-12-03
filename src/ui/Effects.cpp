@@ -166,6 +166,13 @@ namespace ui {
                 case core::AttackId::Molotov:
                 case core::AttackId::FuelCan:
                     return {EffectPart{PartKind::Flames}};
+                // Boss : effets provisoires, remplacés par leurs propres effets avec leurs sprites
+                case core::AttackId::PoliceShot:
+                    return {Still(EffectSprite::Impact, impactDuration), Burst(EffectSprite::Spark, 4, 60.0f, 150.0f, sparkDuration)};
+                case core::AttackId::CaneStrike:
+                    return {Still(EffectSprite::Smash, smashDuration)};
+                case core::AttackId::CarCharge:
+                    return {Burst(EffectSprite::Dust, 3, 35.0f, 0.0f, dustDuration)};
             }
             return {};
         }

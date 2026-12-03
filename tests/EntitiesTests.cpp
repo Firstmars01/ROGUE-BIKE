@@ -7,6 +7,7 @@
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.bosses;
 import core.characters;
 import core.pathfinding;
 import core.skills;
@@ -32,7 +33,7 @@ static Grid MakeTestArea() {
 TEST_CASE("Points de vie de depart : joueur 100, ennemi 75, boss 1000", "[entities]") {
     REQUIRE(Biker{GridPos{0, 0}}.GetHealth() == 100);
     REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast}.GetHealth() == 75);
-    REQUIRE(Boss{GridPos{0, 0}}.GetHealth() == 1000);
+    REQUIRE(GangLeader{GridPos{0, 0}}.GetHealth() == 1000);
 }
 
 TEST_CASE("TakeDamage retire des PV sans descendre sous zero, degats negatifs ignores", "[entities]") {
@@ -178,7 +179,7 @@ TEST_CASE("Le compteur d'un ennemi ne tourne qu'une fois active", "[enemies]") {
 }
 
 TEST_CASE("Le boss occupe un carre de 2x2 cases et frappe avec l'onde de choc", "[boss]") {
-    const auto boss = Boss{GridPos{4, 6}};
+    const auto boss = GangLeader{GridPos{4, 6}};
 
     REQUIRE(boss.GetName() == "Chef de gang");
     REQUIRE(boss.GetAttackType().name == shockwave.name);
@@ -191,7 +192,7 @@ TEST_CASE("Joueur, civil, ennemis et boss se manipulent ensemble via Entity", "[
     auto entities = std::vector<std::unique_ptr<Entity>>{};
     entities.push_back(std::make_unique<Biker>(GridPos{0, 0}));
     entities.push_back(std::make_unique<Enemy>(GridPos{1, 0}, EnemyKind::Heavy));
-    entities.push_back(std::make_unique<Boss>(GridPos{2, 0}));
+    entities.push_back(std::make_unique<GangLeader>(GridPos{2, 0}));
     entities.push_back(std::make_unique<Civilian>(GridPos{3, 0}, Seconds{0.0f}));
 
     // Appels virtuels : chaque classe dérivée répond avec son propre nom
@@ -258,7 +259,7 @@ TEST_CASE("ScaleForLevel ajoute 10 % par etage apres le premier", "[levels]") {
 TEST_CASE("Un ennemi et le boss d'un etage profond ont plus de PV", "[levels]") {
     REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast, 2}.GetHealth() == 82);
     REQUIRE(Enemy{GridPos{0, 0}, EnemyKind::Fast}.GetHealth() == 75);
-    REQUIRE(Boss{GridPos{0, 0}, 4}.GetHealth() == 1300);
+    REQUIRE(GangLeader{GridPos{0, 0}, 4}.GetHealth() == 1300);
 }
 
 // ----- Progression des attaques -----

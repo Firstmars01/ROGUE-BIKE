@@ -228,24 +228,4 @@ namespace core {
         stepCooldown.Restart(moveDelay);
     }
 
-    // ----- Boss -----
-
-    Boss::Boss(const GridPos topLeft, const int level)
-        : Hostile{topLeft, ScaleForLevel(startHealth, level), ScaledForLevel(shockwave, level), preferredDistance} {}
-
-    std::string Boss::GetName() const {
-        return "Chef de gang";
-    }
-
-    std::vector<GridPos> Boss::OccupiedTiles() const {
-        const auto topLeft = GetPosition();
-        auto tiles = std::vector<GridPos>{};
-        for (auto dy = 0; dy < size; ++dy) {
-            for (auto dx = 0; dx < size; ++dx) {
-                tiles.push_back(GridPos{topLeft.x + dx, topLeft.y + dy});
-            }
-        }
-        return tiles;
-    }
-
 }

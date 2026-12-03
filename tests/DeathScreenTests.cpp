@@ -27,9 +27,9 @@ TEST_CASE("StatLines affiche toutes les statistiques", "[deathScreen]") {
         "Degats infliges : 150",
         "Degats recus : 100",
         "Temps survecu : 1 min 23 s",
-        "Chefs de gang vaincus : 0"
+        "Boss vaincus : 0"
     });
-    REQUIRE(StatLines(GameStats{0, 0, 0, Seconds{0.0f}, 2, 0}).back() == "Chefs de gang vaincus : 2");
+    REQUIRE(StatLines(GameStats{0, 0, 0, Seconds{0.0f}, 2, 0}).back() == "Boss vaincus : 2");
 }
 
 TEST_CASE("DeathButtonAt trouve les 3 boutons centres sous les statistiques", "[deathScreen]") {

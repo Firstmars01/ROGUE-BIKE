@@ -9,6 +9,7 @@ import core.grid;
 import core.dungeonGenerator;
 import core.exceptions;
 import core.entities;
+import core.bosses;
 import core.pathfinding;
 
 using namespace core;
@@ -263,7 +264,7 @@ TEST_CASE("Le boss est colle a la sortie, sur du sol, dans sa salle", "[boss]") 
     const auto seed = GENERATE(range(0u, 50u));
     auto generator = DungeonGenerator{seed};
     const auto dungeon = generator.Generate(60, 45);
-    const auto boss = Boss{dungeon.bossPosition};
+    const auto boss = GangLeader{dungeon.bossPosition};
     const auto tiles = boss.OccupiedTiles();
 
     auto touchesStairs = false;
@@ -281,7 +282,7 @@ TEST_CASE("La sortie reste accessible malgre le boss", "[boss]") {
     const auto seed = GENERATE(range(0u, 50u));
     auto generator = DungeonGenerator{seed};
     const auto dungeon = generator.Generate(60, 45);
-    const auto obstacles = Boss{dungeon.bossPosition}.OccupiedTiles();
+    const auto obstacles = GangLeader{dungeon.bossPosition}.OccupiedTiles();
 
     // Portée très grande : toute la carte sauf le boss
     const auto reachable = ReachableTiles(dungeon.grid, dungeon.playerStart, 10000, obstacles);

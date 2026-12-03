@@ -8,6 +8,7 @@ export module core.dungeonGenerator;
 
 import core.grid;
 import core.entities;
+import core.bosses;
 
 export namespace core {
 

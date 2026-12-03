@@ -36,10 +36,10 @@ namespace core {
         : Game{DungeonGenerator{SeedForLevel(1)}.Generate(width, height), SeedForLevel(1), character} {}
 
     Game::Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character, const int level,
-               const GameStats& carriedStats, const Player::Skills& carriedSkills)
+               const GameStats& carriedStats, const Player::Skills& carriedSkills, const BossKind bossKind)
         : dungeon{std::move(dungeon)},
           player{MakePlayer(character, this->dungeon.playerStart)},
-          boss{Boss{this->dungeon.bossPosition, level}},
+          boss{MakeBoss(bossKind, this->dungeon.bossPosition, level)},
           level{std::max(level, 1)},
           random{seed},
           stats{carriedStats},
@@ -137,7 +137,7 @@ namespace core {
         return civilians;
     }
 
-    const std::optional<Boss>& Game::GetBoss() const noexcept {
+    const std::unique_ptr<Boss>& Game::GetBoss() const noexcept {
         return boss;
     }
 

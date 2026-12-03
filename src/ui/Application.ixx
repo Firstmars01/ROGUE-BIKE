@@ -10,6 +10,7 @@ import core.grid;
 import core.attacks;
 import core.game;
 import core.entities;
+import core.bosses;
 import core.characters;
 import core.dungeonPreloader;
 import ui.window;
@@ -65,7 +66,8 @@ export namespace ui {
 
         // Lance l'étage newLevel (préparé en arrière-plan s'il s'agit du suivant) avec le personnage choisi,
         // 100 PV, les statistiques carriedStats et la progression des attaques carriedSkills ; remet à zéro les effets,
-        // la visée, la pause et l'écran de mort, puis fait préparer l'étage newLevel + 1
+        // la visée, la pause et l'écran de mort, puis fait préparer l'étage newLevel + 1.
+        // Le boss de l'étage est tiré au hasard (jamais le même que celui de l'étage précédent).
         void StartLevel(const int newLevel, const core::GameStats carriedStats, const core::Player::Skills& carriedSkills);
 
         // Commence une nouvelle partie à l'étage 1 (statistiques et progression des attaques à zéro)
@@ -120,6 +122,8 @@ export namespace ui {
         bool paused{false};                              // Menu de pause affiché (partie figée)
         std::optional<PauseChoice> hoveredPauseButton;   // Bouton du menu de pause sous la souris
         std::optional<std::size_t> hoveredUpgrade;       // Carte de bonus sous la souris (nouveau rang)
+        std::mt19937 bossRandom{std::random_device{}()}; // Tirage du boss : différent à chaque lancement du jeu
+        std::optional<core::BossKind> lastBoss;          // Boss de l'étage précédent (jamais deux fois de suite)
         std::optional<std::size_t> hoveredCard;          // Carte de personnage sous la souris
         std::vector<std::unique_ptr<core::Player>> roster;   // Un exemplaire de chaque personnage (cartes du menu)
     };

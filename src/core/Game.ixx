@@ -9,6 +9,7 @@ export module core.game;
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.bosses;
 import core.characters;
 import core.skills;
 import core.dungeonGenerator;
@@ -35,7 +36,7 @@ export namespace core {
         int damageDealt{0};              // PV réellement retirés aux adversaires
         int damageTaken{0};              // PV réellement perdus par le joueur
         Seconds survivalTime{0.0f};      // Temps de jeu tant que la partie est en cours
-        int bossesDefeated{0};           // Chefs de gang tués (un par étage)
+        int bossesDefeated{0};           // Boss tués (un par étage)
         int civiliansKilled{0};          // Civils tués (par le joueur ou par les adversaires)
     };
 
@@ -100,9 +101,11 @@ export namespace core {
         // seed : graine du hasard des sauts des adversaires ; character : personnage du joueur (100 PV) ;
         // level : numéro de l'étage (voyous et boss plus forts de 10 % par étage) ;
         // carriedStats : statistiques des étages précédents, qui continuent de s'additionner ;
-        // carriedSkills : progression des attaques des étages précédents (vide pour une nouvelle partie)
+        // carriedSkills : progression des attaques des étages précédents (vide pour une nouvelle partie) ;
+        // bossKind : boss qui garde la bouche de métro (tiré au hasard par l'appelant, voir DrawBoss)
         Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character = CharacterKind::Biker,
-             const int level = 1, const GameStats& carriedStats = {}, const Player::Skills& carriedSkills = {});
+             const int level = 1, const GameStats& carriedStats = {}, const Player::Skills& carriedSkills = {},
+             const BossKind bossKind = BossKind::GangLeader);
 
         // Fait avancer la partie de elapsed : temps de survie, minuteries du joueur, activation des adversaires
         // de la salle du joueur, frappes des adversaires prêts, brûlures, pas des civils, retrait des morts,
@@ -132,8 +135,8 @@ export namespace core {
         // Renvoie les civils encore en vie
         const std::vector<Civilian>& GetCivilians() const noexcept;
 
-        // Renvoie le boss, ou std::nullopt s'il est mort
-        const std::optional<Boss>& GetBoss() const noexcept;
+        // Renvoie le boss (classe dérivée de Boss), ou un pointeur vide s'il est mort
+        const std::unique_ptr<Boss>& GetBoss() const noexcept;
 
         // Renvoie l'état de la partie
         GameState GetState() const noexcept;
@@ -273,7 +276,7 @@ export namespace core {
         Dungeon dungeon;
         std::unique_ptr<Player> player;                   // Personnage choisi (classe dérivée de Player)
         std::vector<std::unique_ptr<Enemy>> enemies;   // Seul propriétaire des ennemis
-        std::optional<Boss> boss;
+        std::unique_ptr<Boss> boss;                       // Boss de l'étage (vide une fois mort)
         std::vector<Civilian> civilians;
         GameState state{GameState::Playing};
         int level;                                        // Numéro de l'étage (1 au départ)

@@ -9,6 +9,7 @@ export module ui.scene;
 import core.grid;
 import core.dungeonGenerator;
 import core.entities;
+import core.bosses;
 import core.characters;
 import ui.effects;
 
@@ -21,7 +22,7 @@ export namespace ui {
         core::CharacterKind character;                      // Personnage du joueur (choisit son sprite)
         const std::vector<std::unique_ptr<core::Enemy>>& enemies;
         const std::vector<core::Civilian>& civilians;
-        const std::optional<core::Boss>& boss;              // Vide si le boss est mort
+        const std::unique_ptr<core::Boss>& boss;            // Vide si le boss est mort
         const std::vector<core::GridPos>& reachableTiles;   // Zone de déplacement du joueur (bleu)
         const std::vector<core::GridPos>& attackTargets;    // Cases visables avec l'attaque choisie (orange)
         const std::vector<core::GridPos>& attackArea;       // Zone touchée par l'attaque visée (rouge vif)

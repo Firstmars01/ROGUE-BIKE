@@ -9,6 +9,7 @@
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.bosses;
 import core.characters;
 import core.skills;
 import core.dungeonGenerator;
@@ -40,7 +41,7 @@ TEST_CASE("Une partie generee place le joueur, les ennemis, les civils et le bos
     REQUIRE(game.GetEnemies().size() == game.GetDungeon().enemySpawns.size());
     REQUIRE(game.GetCivilians().size() == game.GetDungeon().civilianSpawns.size());
     REQUIRE_FALSE(game.GetCivilians().empty());
-    REQUIRE(game.GetBoss().has_value());
+    REQUIRE(game.GetBoss() != nullptr);
     REQUIRE(game.GetState() == GameState::Playing);
 }
 
