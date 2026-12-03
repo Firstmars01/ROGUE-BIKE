@@ -106,7 +106,8 @@ TEST_CASE("Le policier tire sur la case verrouillee, puis alterne avec le tir en
     auto police = Policeman{GridPos{1, 1}};
     police.OnCountdownStart(GridPos{7, 5});
     REQUIRE(police.GetAimedTile() == GridPos{7, 5});
-    REQUIRE(police.StrikeArea(grid) == AimedImpact(grid, police.OccupiedTiles(), GridPos{7, 5}, policeShot));
+    const auto context = StrikeContext{grid, [&grid](const GridPos tile) { return grid.IsWalkable(tile); }, GridPos{7, 5}};
+    REQUIRE(police.StrikeArea(context) == AimedImpact(grid, police.OccupiedTiles(), GridPos{7, 5}, policeShot));
     REQUIRE(police.StrikeDamage() == 35);
 
     // Première phase : toujours le tir visé (la moitié des PV pile ne suffit pas)
@@ -120,7 +121,7 @@ TEST_CASE("Le policier tire sur la case verrouillee, puis alterne avec le tir en
     REQUIRE(police.IsInSecondPhase());
     police.AfterStrike(false);
     REQUIRE(police.IsCrossShotNext());
-    REQUIRE(police.StrikeArea(grid) == ShotLines(grid, police.OccupiedTiles()));
+    REQUIRE(police.StrikeArea(context) == ShotLines(grid, police.OccupiedTiles()));
     REQUIRE(police.StrikeDamage() == Policeman::crossDamage);
     police.AfterStrike(false);
     REQUIRE_FALSE(police.IsCrossShotNext());
@@ -163,4 +164,45 @@ TEST_CASE("La mamie se soigne de 10 % tous les 4 coups, seulement en deuxieme ph
     REQUIRE(hurt.GetHealth() == 200);
     hurt.AfterStrike(false);                      // 4e coup : +60
     REQUIRE(hurt.GetHealth() == 260);
+}
+
+// ----- Voiture et deuxième phase -----
+
+TEST_CASE("La voiture vise le joueur sur 8 directions, alignee sur ses lignes et ses colonnes", "[bosses][car]") {
+    auto car = Car{GridPos{4, 3}};                // cases x 4..5, y 3..4
+    car.OnCountdownStart(GridPos{9, 4});
+    REQUIRE(car.GetChargeStep() == GridPos{1, 0});   // même ligne : tout droit
+    car.OnCountdownStart(GridPos{0, 0});
+    REQUIRE(car.GetChargeStep() == GridPos{-1, -1}); // en haut à gauche : diagonale
+    car.OnCountdownStart(GridPos{5, 7});
+    REQUIRE(car.GetChargeStep() == GridPos{0, 1});   // même colonne : vers le bas
+}
+
+TEST_CASE("Apres une charge, la voiture reste etourdie 1,5 s contre le mur", "[bosses][car]") {
+    auto car = Car{GridPos{4, 3}};
+    car.Activate();
+    car.OnCountdownStart(GridPos{9, 4});
+    REQUIRE_FALSE(car.IsDazed());                 // pas encore chargé
+
+    car.AfterStrike(true);                        // la charge vient d'avoir lieu
+    car.Rearm();
+    car.OnCountdownStart(GridPos{9, 4});
+    REQUIRE(car.IsDazed());
+    REQUIRE(car.TimeBeforeStrike().count() == Catch::Approx((carCharge.cooldown + Car::dazeDuration).count()));
+    car.Update(Car::dazeDuration + Seconds{0.1f});
+    REQUIRE_FALSE(car.IsDazed());
+}
+
+TEST_CASE("Le chef de gang et la voiture frappent plus souvent en deuxieme phase", "[bosses]") {
+    auto leader = GangLeader{GridPos{0, 0}};
+    REQUIRE(leader.StrikeCooldown() == shockwave.cooldown);
+    leader.TakeDamage(501);
+    REQUIRE(leader.StrikeCooldown() == GangLeader::secondPhaseCooldown);
+
+    auto car = Car{GridPos{0, 0}};
+    REQUIRE(car.StrikeCooldown() == carCharge.cooldown);
+    car.TakeDamage(701);
+    REQUIRE(car.StrikeCooldown() == Car::secondPhaseCooldown);
+    car.Rearm();
+    REQUIRE(car.TimeBeforeStrike() == Car::secondPhaseCooldown);
 }

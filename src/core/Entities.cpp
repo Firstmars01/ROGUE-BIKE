@@ -145,7 +145,7 @@ namespace core {
     void Hostile::Activate() noexcept {
         if (!active) {
             active = true;
-            countdown.Restart(attack.cooldown);
+            countdown.Restart(StrikeCooldown());
         }
     }
 
@@ -160,7 +160,7 @@ namespace core {
     }
 
     void Hostile::Rearm() noexcept {
-        countdown.Restart(attack.cooldown);
+        countdown.Restart(StrikeCooldown());
     }
 
     Seconds Hostile::TimeBeforeStrike() const noexcept {
@@ -190,12 +190,20 @@ namespace core {
         return std::vector<GridPos>{GetPosition()};
     }
 
-    std::vector<GridPos> Hostile::StrikeArea(const Grid& grid) const {
+    std::vector<GridPos> Hostile::StrikeArea(const StrikeContext& context) const {
         auto area = std::vector<GridPos>{};
         for (const auto& tile : OccupiedTiles()) {
-            AppendUnique(area, AffectedTiles(grid, attack, tile));
+            AppendUnique(area, AffectedTiles(context.grid, attack, tile));
         }
         return area;
+    }
+
+    Seconds Hostile::StrikeCooldown() const noexcept {
+        return attack.cooldown;
+    }
+
+    std::optional<GridPos> Hostile::PositionAfterStrike(const StrikeContext&) const {
+        return std::nullopt;
     }
 
     int Hostile::StrikeDamage() const noexcept {

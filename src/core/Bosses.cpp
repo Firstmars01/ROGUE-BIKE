@@ -4,8 +4,6 @@ import std;
 
 module core.bosses;
 
-import core.bossPatterns;
-
 namespace core {
 
     // ----- Boss -----
@@ -30,18 +28,24 @@ namespace core {
 
     // ----- Boss concrets -----
 
+    // ----- Chef de gang -----
+
     GangLeader::GangLeader(const GridPos topLeft, const int level) : BossOf<GangLeader>{topLeft, level} {}
+
+    Seconds GangLeader::StrikeCooldown() const noexcept {
+        return IsInSecondPhase() ? secondPhaseCooldown : GetAttackType().cooldown;
+    }
 
     // ----- Policier -----
 
     Policeman::Policeman(const GridPos topLeft, const int level)
         : BossOf<Policeman>{topLeft, level}, scaledCrossDamage{ScaleForLevel(crossDamage, level)} {}
 
-    std::vector<GridPos> Policeman::StrikeArea(const Grid& grid) const {
+    std::vector<GridPos> Policeman::StrikeArea(const StrikeContext& context) const {
         if (crossShotNext) {
-            return ShotLines(grid, OccupiedTiles());
+            return ShotLines(context.grid, OccupiedTiles());
         }
-        return AimedImpact(grid, OccupiedTiles(), aimedTile, GetAttackType());
+        return AimedImpact(context.grid, OccupiedTiles(), aimedTile, GetAttackType());
     }
 
     int Policeman::StrikeDamage() const noexcept {
@@ -88,7 +92,51 @@ namespace core {
         }
     }
 
+    // ----- Voiture -----
+
     Car::Car(const GridPos topLeft, const int level) : BossOf<Car>{topLeft, level} {}
+
+    std::vector<GridPos> Car::StrikeArea(const StrikeContext& context) const {
+        return Charge(context).swept;
+    }
+
+    Seconds Car::StrikeCooldown() const noexcept {
+        return IsInSecondPhase() ? secondPhaseCooldown : GetAttackType().cooldown;
+    }
+
+    std::optional<GridPos> Car::PositionAfterStrike(const StrikeContext& context) const {
+        return Charge(context).end;
+    }
+
+    void Car::OnCountdownStart(const GridPos target) noexcept {
+        chargeStep = ChargeStepToward(GetPosition(), size, target);
+        if (charged) {
+            // Contre le mur : le compteur repart, mais la voiture reste immobile dazeDuration de plus
+            charged = false;
+            dazeThreshold = TimeBeforeStrike();
+            Delay(dazeDuration);
+        }
+    }
+
+    void Car::AfterStrike(const bool) noexcept {
+        charged = true;
+    }
+
+    GridPos Car::GetChargeStep() const noexcept {
+        return chargeStep;
+    }
+
+    bool Car::IsDazed() const noexcept {
+        return IsActive() && TimeBeforeStrike() > dazeThreshold;
+    }
+
+    ChargeResult Car::Charge(const StrikeContext& context) const {
+        // Au plus largeur + hauteur de la grille pas : boucle bornée
+        // Elle traverse le joueur mais ne s'arrête jamais sur lui
+        const auto canStop = [&context](const GridPos tile) { return context.canStand(tile) && tile != context.playerTile; };
+        return ChargeLane(GetPosition(), size, chargeStep, context.canStand, canStop,
+                          context.grid.GetWidth() + context.grid.GetHeight());
+    }
 
     // ----- Création et tirage -----
 

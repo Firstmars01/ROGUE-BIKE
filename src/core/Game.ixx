@@ -237,6 +237,10 @@ export namespace core {
         // Active les adversaires de la salle où se trouve le joueur
         void ActivateHostilesInPlayerRoom();
 
+        // Renvoie ce que voit hostile pour frapper : la grille et les cases où il peut se poser
+        // (sol de sa salle hors sortie, sans autre adversaire ni civil ; le joueur ne bloque pas)
+        StrikeContext ContextFor(const Hostile& hostile) const;
+
         // Active hostile s'il ne l'est pas encore et lui donne la case du joueur (début de son compteur)
         void Activate(Hostile& hostile);
 

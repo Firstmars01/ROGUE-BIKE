@@ -11,6 +11,7 @@ export module core.bosses;
 import core.grid;
 import core.attacks;
 import core.entities;
+import core.bossPatterns;
 
 export namespace core {
 
@@ -69,7 +70,8 @@ export namespace core {
                    Self::preferredDistance} {}
     };
 
-    // Chef de gang (cycliste) : onde de choc autour de lui, saute à 3 cases du joueur
+    // Chef de gang (cycliste) : onde de choc autour de lui, saute à 3 cases du joueur ;
+    // en deuxième phase, il frappe toutes les 2,5 s au lieu de 4 s
     class GangLeader final : public BossOf<GangLeader> {
     public:
         static constexpr std::string_view name{"Chef de gang"};
@@ -77,9 +79,13 @@ export namespace core {
         static constexpr int startHealth{1000};
         static constexpr Attack attack{shockwave};
         static constexpr int preferredDistance{3};
+        static constexpr Seconds secondPhaseCooldown{2.5f};
 
         // Crée le boss avec topLeft comme case en haut à gauche, à l'étage level
         explicit GangLeader(const GridPos topLeft, const int level = 1);
+
+        // Renvoie le délai entre deux ondes de choc (plus court en deuxième phase)
+        Seconds StrikeCooldown() const noexcept override;
     };
 
     // Policier : tir visé sur la case où était le joueur quand son compteur a démarré (impact 3x3, bloqué par
@@ -98,7 +104,7 @@ export namespace core {
         explicit Policeman(const GridPos topLeft, const int level = 1);
 
         // Renvoie l'impact du tir visé, ou les lignes du tir en croix (deuxième phase, une frappe sur deux)
-        std::vector<GridPos> StrikeArea(const Grid& grid) const override;
+        std::vector<GridPos> StrikeArea(const StrikeContext& context) const override;
 
         // Renvoie les dégâts du tir visé ou du tir en croix
         int StrikeDamage() const noexcept override;
@@ -151,7 +157,9 @@ export namespace core {
         int scaledMaxDamage{maxDamage};
     };
 
-    // Voiture : charge vers le joueur, très résistante
+    // Voiture : très résistante. Quand son compteur démarre, elle choisit la direction du joueur (8 directions) ;
+    // à 0, elle charge en ligne droite jusqu'au mur, touche tout ce qu'elle traverse et reste contre le mur,
+    // étourdie 1,5 s (son compteur repart plus tard). En deuxième phase, elle charge toutes les 3,5 s au lieu de 5 s.
     class Car final : public BossOf<Car> {
     public:
         static constexpr std::string_view name{"Voiture"};
@@ -159,9 +167,41 @@ export namespace core {
         static constexpr int startHealth{1400};
         static constexpr Attack attack{carCharge};
         static constexpr int preferredDistance{1};
+        static constexpr Seconds secondPhaseCooldown{3.5f};
+        static constexpr Seconds dazeDuration{1.5f};      // Étourdissement contre le mur après une charge
 
         // Crée le boss avec topLeft comme case en haut à gauche, à l'étage level
         explicit Car(const GridPos topLeft, const int level = 1);
+
+        // Renvoie les cases traversées par la charge (couloir annoncé en rouge)
+        std::vector<GridPos> StrikeArea(const StrikeContext& context) const override;
+
+        // Renvoie le délai entre deux charges (plus court en deuxième phase)
+        Seconds StrikeCooldown() const noexcept override;
+
+        // Renvoie la position au bout de la charge (contre le mur) : la voiture ne saute jamais
+        std::optional<GridPos> PositionAfterStrike(const StrikeContext& context) const override;
+
+        // Verrouille la direction de la prochaine charge vers target ; juste après une charge, retarde
+        // le compteur de dazeDuration (étourdissement)
+        void OnCountdownStart(const GridPos target) noexcept override;
+
+        // Retient qu'une charge vient d'avoir lieu
+        void AfterStrike(const bool hitPlayer) noexcept override;
+
+        // Renvoie le pas de la prochaine charge (dx, dy entre -1 et 1)
+        GridPos GetChargeStep() const noexcept;
+
+        // Indique si la voiture est étourdie contre le mur (début du compteur qui suit une charge)
+        bool IsDazed() const noexcept;
+
+    private:
+        // Calcule la charge depuis la position actuelle, dans la direction verrouillée
+        ChargeResult Charge(const StrikeContext& context) const;
+
+        GridPos chargeStep{};
+        bool charged{false};                                                  // Une charge vient d'avoir lieu
+        Seconds dazeThreshold{std::numeric_limits<float>::max()};            // Étourdie tant que le compteur dépasse ce temps
     };
 
     // Crée le boss kind en topLeft, à l'étage level

@@ -765,3 +765,37 @@ TEST_CASE("Le policier tire sur la case ou etait le joueur quand son compteur a 
     game.Update(policeShot.cooldown);
     REQUIRE(game.GetPlayer().GetHealth() == 100 - policeShot.damage);
 }
+
+TEST_CASE("La voiture charge jusqu'au bord de sa salle, touche le joueur et s'arrete avant lui", "[bosses][car]") {
+    // Salle du boss : x 16..23 ; voiture en (20,3) sur 2x2 cases ; joueur aligné sur sa ligne, au bord de la salle
+    auto game = Game{MakeArena(GridPos{23, 3}, {}), 1, CharacterKind::Biker, 1, {}, {}, BossKind::Car};
+    game.Update(carCharge.cooldown);              // activée en entrant dans la salle, puis charge vers la droite
+    REQUIRE(game.GetPlayer().GetHealth() == 100 - carCharge.damage);
+    REQUIRE(game.GetBoss()->GetPosition() == GridPos{21, 3});   // cases x 21..22 : jamais sur le joueur
+    REQUIRE(game.GetBoss()->TimeBeforeStrike().count()
+            == Catch::Approx((carCharge.cooldown + Car::dazeDuration).count()));   // étourdie contre le mur
+}
+
+TEST_CASE("Une voiture qui charge reste toujours sur un sol libre de sa salle", "[bosses][car]") {
+    const auto seed = GENERATE(range(0u, 50u));
+    auto dungeon = DungeonGenerator{seed}.Generate(60, 45);
+    const auto bossRoom = dungeon.rooms.back();
+    // Joueur dans la salle du boss : première case de sol libre (ni la sortie, ni sous la voiture)
+    const auto carTiles = Car{dungeon.bossPosition}.OccupiedTiles();
+    for (const auto& tile : bossRoom.Tiles()) {
+        if (dungeon.grid.GetTile(tile) == TileType::Floor && !Contains(carTiles, tile)) {
+            dungeon.playerStart = tile;
+            break;
+        }
+    }
+    auto game = Game{dungeon, seed, CharacterKind::GangMember, 1, {}, {}, BossKind::Car};
+    // Plusieurs charges : la voiture reste dans sa salle, sur du sol (jamais la sortie), jamais sur le joueur
+    for (auto round = 0; round < 6 && game.GetState() == GameState::Playing; ++round) {
+        game.Update(carCharge.cooldown + Car::dazeDuration);
+        for (const auto& tile : game.GetBoss()->OccupiedTiles()) {
+            REQUIRE(bossRoom.Contains(tile));
+            REQUIRE(game.GetDungeon().grid.GetTile(tile) == TileType::Floor);
+            REQUIRE_FALSE(tile == game.GetPlayer().GetPosition());
+        }
+    }
+}

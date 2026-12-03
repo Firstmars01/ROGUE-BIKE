@@ -178,7 +178,20 @@ namespace core {
     }
 
     std::vector<GridPos> Game::StrikeArea(const Hostile& hostile) const {
-        return hostile.StrikeArea(dungeon.grid);
+        return hostile.StrikeArea(ContextFor(hostile));
+    }
+
+    StrikeContext Game::ContextFor(const Hostile& hostile) const {
+        // Cases où hostile peut se poser : sol de sa salle (jamais la sortie), libre de tout autre adversaire
+        // et de tout civil. Le joueur ne bloque pas : la charge de la voiture le traverse et le touche.
+        const auto room = RoomOf(hostile.GetPosition());
+        const auto area = room ? std::optional<Room>{dungeon.rooms[*room]} : std::nullopt;
+        auto taken = TilesTakenByOthers(hostile);
+        std::erase(taken, player->GetPosition());
+        const auto& grid = dungeon.grid;
+        return StrikeContext{grid, [area, taken = std::move(taken), &grid](const GridPos tile) {
+            return area && area->Contains(tile) && grid.GetTile(tile) == TileType::Floor && !Contains(taken, tile);
+        }, player->GetPosition()};
     }
 
     std::vector<GridPos> Game::AttackTargets(const std::size_t attackIndex) const {
@@ -409,7 +422,8 @@ namespace core {
         auto attack = hostile.GetAttackType();
         attack.damage = hostile.StrikeDamage();
         const auto origin = hostile.GetPosition();
-        auto event = StrikeEvent{attack, origin, origin, StrikeArea(hostile), {}};
+        const auto context = ContextFor(hostile);
+        auto event = StrikeEvent{attack, origin, origin, hostile.StrikeArea(context), {}};
         const auto hitPlayer = Contains(event.area, player->GetPosition());
         if (hitPlayer) {
             const auto healthBefore = player->GetHealth();
@@ -421,7 +435,12 @@ namespace core {
         strikeEvents.push_back(std::move(event));
         hostile.AfterStrike(hitPlayer);
         hostile.Rearm();
-        Jump(hostile);
+        // Position imposée par le patron (fin de la charge de la voiture), sinon saut habituel
+        if (const auto destination = hostile.PositionAfterStrike(context)) {
+            hostile.SetPosition(*destination);
+        } else {
+            Jump(hostile);
+        }
         // Nouveau compteur : la case du joueur est donnée après le saut (cible du prochain tir visé)
         hostile.OnCountdownStart(player->GetPosition());
     }

@@ -163,6 +163,14 @@ export namespace core {
         Cooldown stepCooldown{};
     };
 
+    // Ce que voit un adversaire au moment de frapper : la grille, et les cases où il peut se poser
+    // (sol libre de sa salle, jamais la sortie ; fourni par la partie)
+    struct StrikeContext {
+        const Grid& grid;
+        std::function<bool(GridPos)> canStand;
+        GridPos playerTile{};   // Case du joueur au moment de la frappe
+    };
+
     // Adversaire immobile qui frappe sa zone à intervalle régulier une fois activé (classe abstraite)
     class Hostile : public Entity {
     public:
@@ -175,7 +183,7 @@ export namespace core {
         // Indique si le compteur tourne (le joueur est entré dans sa salle)
         bool IsActive() const noexcept;
 
-        // Active l'adversaire et lance son compteur (sans effet s'il est déjà actif)
+        // Active l'adversaire et lance son compteur pour StrikeCooldown (sans effet s'il est déjà actif)
         void Activate() noexcept;
 
         // Fait avancer le compteur de elapsed s'il est actif
@@ -184,7 +192,7 @@ export namespace core {
         // Indique si l'adversaire est actif et que son compteur est arrivé à 0
         bool IsReadyToStrike() const noexcept;
 
-        // Relance le compteur après une frappe
+        // Relance le compteur après une frappe, pour StrikeCooldown
         void Rearm() noexcept;
 
         // Renvoie le temps restant avant la prochaine frappe
@@ -208,7 +216,15 @@ export namespace core {
 
         // Renvoie les cases de la prochaine frappe (par défaut : zone de son attaque autour de chacune
         // de ses cases, murs respectés). Les boss peuvent avoir leur propre patron.
-        virtual std::vector<GridPos> StrikeArea(const Grid& grid) const;
+        virtual std::vector<GridPos> StrikeArea(const StrikeContext& context) const;
+
+        // Renvoie le délai entre deux frappes (par défaut : celui de son attaque ; plus court en deuxième phase
+        // pour certains boss)
+        virtual Seconds StrikeCooldown() const noexcept;
+
+        // Renvoie la position où l'adversaire finit après sa frappe, ou std::nullopt s'il saute comme d'habitude
+        // (par défaut ; la voiture finit sa charge contre le mur)
+        virtual std::optional<GridPos> PositionAfterStrike(const StrikeContext& context) const;
 
         // Renvoie les dégâts de la prochaine frappe (par défaut : ceux de son attaque)
         virtual int StrikeDamage() const noexcept;
