@@ -31,7 +31,8 @@ export namespace ui {
 
         // Dessine la scène à travers la caméra (zoom, centrée sur focus, point du monde, à partir de x2 ;
         // décalée de shake pixels de l'écran par la secousse, à tous les zooms),
-        // dans l'ordre du peintre (x + y croissant) : pavés (salles), asphalte (couloirs),
+        // dans l'ordre du peintre (x + y croissant) : cases jamais vues en silhouette sombre (brouillard de guerre,
+        // sans entité ni surcouche sauf les frappes imminentes), pavés (salles), asphalte (couloirs),
         // immeubles (transparents s'ils cachent une entité ou la case visée) ou trottoirs (murs),
         // plaque d'égout (départ), métro (sortie), quadrillage, surcouches de la scène (déplacement,
         // visée, zones de frappe, survol), personnages (motard, grisé s'il est immobilisé ; voyous en trottinette

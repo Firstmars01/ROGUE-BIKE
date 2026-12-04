@@ -179,6 +179,9 @@ export namespace core {
         // Indique si pos a été révélée (brouillard de guerre : vue au moins une fois sur cet étage ; false hors de la carte)
         bool IsRevealed(const GridPos pos) const noexcept;
 
+        // Renvoie le brouillard de guerre de l'étage (lecture seule, pour l'affichage)
+        const FogOfWar& GetFog() const noexcept;
+
         // Renvoie les cases que hostile frappe (zone autour de chacune de ses cases, murs respectés)
         std::vector<GridPos> StrikeArea(const Hostile& hostile) const;
 

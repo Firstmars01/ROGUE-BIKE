@@ -14,7 +14,9 @@ namespace ui {
           layers(Size()),
           important(Size(), false),
           corridor(Size(), false),
+          hidden(Size(), false),
           occupants(Size()) {
+        MarkHidden(scene.fog);   // en premier : les autres tables en dépendent
         MarkLayers(scene);
         MarkCorridors(scene.dungeon);
         MarkOccupants(scene);
@@ -34,12 +36,21 @@ namespace ui {
         return index && corridor[*index];
     }
 
+    bool SceneIndex::IsHidden(const core::GridPos pos) const {
+        const auto index = IndexOf(pos);
+        return index && hidden[*index];
+    }
+
+    bool SceneIndex::IsRevealedCorridor(const core::GridPos pos) const {
+        return IsCorridor(pos) && !IsHidden(pos);
+    }
+
     std::optional<Occupant> SceneIndex::OccupantAt(const core::GridPos pos) const {
         return occupants[IndexInside(pos)];
     }
 
     bool SceneIndex::HidesCorridor(const core::GridPos building) const {
-        return CoversAny(building, &SceneIndex::IsCorridor);
+        return CoversAny(building, &SceneIndex::IsRevealedCorridor);
     }
 
     bool SceneIndex::HidesImportant(const core::GridPos building) const {
@@ -73,21 +84,30 @@ namespace ui {
         return false;
     }
 
-    void SceneIndex::Mark(const std::vector<core::GridPos>& tiles, bool TileLayers::* const member) {
+    void SceneIndex::Mark(const std::vector<core::GridPos>& tiles, bool TileLayers::* const member, const bool evenInFog) {
         for (const auto& tile : tiles) {
-            if (const auto index = IndexOf(tile)) {
+            if (const auto index = IndexOf(tile); index && (evenInFog || !hidden[*index])) {
                 layers[*index].*member = true;
             }
         }
     }
 
+    void SceneIndex::MarkHidden(const core::FogOfWar& fog) {
+        for (auto y = 0; y < height; ++y) {
+            for (auto x = 0; x < width; ++x) {
+                const auto pos = core::GridPos{x, y};
+                hidden[IndexInside(pos)] = !fog.IsRevealed(pos);
+            }
+        }
+    }
+
     void SceneIndex::MarkLayers(const SceneView& scene) {
-        Mark(scene.reachableTiles, &TileLayers::reachable);
-        Mark(scene.attackTargets, &TileLayers::attackTarget);
-        Mark(scene.dangerTiles, &TileLayers::danger);
-        Mark(scene.attackArea, &TileLayers::attackArea);
-        if (scene.hoveredTile) {
-            Mark({*scene.hoveredTile}, &TileLayers::hovered);
+        Mark(scene.reachableTiles, &TileLayers::reachable, false);
+        Mark(scene.attackTargets, &TileLayers::attackTarget, false);
+        Mark(scene.dangerTiles, &TileLayers::danger, true);   // une frappe imminente se voit même dans le brouillard
+        Mark(scene.attackArea, &TileLayers::attackArea, false);
+        if (scene.hoveredTile && !IsHidden(*scene.hoveredTile)) {
+            Mark({*scene.hoveredTile}, &TileLayers::hovered, false);
             MarkImportant(*scene.hoveredTile);
         }
     }
@@ -112,16 +132,21 @@ namespace ui {
     }
 
     void SceneIndex::MarkOccupants(const SceneView& scene) {
+        // Le joueur est toujours sur une case révélée ; les autres seulement s'ils sont hors du brouillard
         Place(scene.player.GetPosition(), Occupant{OccupantKind::Player, 0});
         for (auto index = std::size_t{0}; index < scene.enemies.size(); ++index) {
-            Place(scene.enemies[index]->GetPosition(), Occupant{OccupantKind::Enemy, index});
+            PlaceIfVisible(scene.enemies[index]->GetPosition(), Occupant{OccupantKind::Enemy, index});
         }
         for (auto index = std::size_t{0}; index < scene.civilians.size(); ++index) {
-            Place(scene.civilians[index].GetPosition(), Occupant{OccupantKind::Civilian, index});
+            PlaceIfVisible(scene.civilians[index].GetPosition(), Occupant{OccupantKind::Civilian, index});
         }
         if (scene.boss) {
-            // Toutes ses cases sont importantes ; il est dessiné après la dernière
+            // Visible dès qu'une de ses cases est révélée ; toutes ses cases sont alors importantes,
+            // et il est dessiné après la dernière
             const auto tiles = scene.boss->OccupiedTiles();
+            if (std::ranges::all_of(tiles, [this](const core::GridPos tile) { return IsHidden(tile); })) {
+                return;
+            }
             std::ranges::for_each(tiles, [this](const core::GridPos tile) { MarkImportant(tile); });
             Place(tiles.back(), Occupant{OccupantKind::Boss, 0});
         }
@@ -131,6 +156,12 @@ namespace ui {
         if (const auto index = IndexOf(pos)) {
             occupants[*index] = occupant;
             important[*index] = true;
+        }
+    }
+
+    void SceneIndex::PlaceIfVisible(const core::GridPos pos, const Occupant occupant) {
+        if (!IsHidden(pos)) {
+            Place(pos, occupant);
         }
     }
 

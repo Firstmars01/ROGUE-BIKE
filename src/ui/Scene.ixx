@@ -1,5 +1,5 @@
 // Module ui.scene (interface) : ce qu'il faut dessiner pour une image (SceneView) et ses tables par case
-// (surcouches, rues, entités, cases qu'un immeuble ne doit pas cacher). Logique pure, sans raylib :
+// (cases cachées par le brouillard, surcouches, rues, entités, cases qu'un immeuble ne doit pas cacher). Logique pure, sans raylib :
 // le dessin est fait par ui.renderer. Implémentation : Scene.cpp
 module;
 import std;
@@ -11,6 +11,7 @@ import core.dungeonGenerator;
 import core.entities;
 import core.bosses;
 import core.characters;
+import core.fog;
 import ui.effects;
 import ui.animation;
 
@@ -19,6 +20,7 @@ export namespace ui {
     // Ce qu'il faut dessiner pour une image (références vers les données de l'application)
     struct SceneView {
         const core::Dungeon& dungeon;
+        const core::FogOfWar& fog;                          // Brouillard de guerre (cases jamais vues)
         const core::Player& player;
         core::CharacterKind character;                      // Personnage du joueur (choisit son sprite)
         const std::vector<std::unique_ptr<core::Enemy>>& enemies;
@@ -68,7 +70,8 @@ export namespace ui {
         std::size_t index{0};
     };
 
-    // Tables d'une image, une valeur par case : surcouches, cases à ne pas cacher, rues, occupants.
+    // Tables d'une image, une valeur par case : cases cachées, surcouches, cases à ne pas cacher, rues, occupants.
+    // Sur une case cachée par le brouillard : aucune entité, aucune surcouche sauf les frappes imminentes (rouge).
     // Construites une seule fois par image : le dessin ne reparcourt plus les listes pour chaque case.
     class SceneIndex {
     public:
@@ -84,10 +87,14 @@ export namespace ui {
         // Indique si pos est une rue (case praticable hors de toute salle)
         bool IsCorridor(const core::GridPos pos) const;
 
+        // Indique si pos est cachée par le brouillard (jamais vue ; false hors de la carte)
+        bool IsHidden(const core::GridPos pos) const;
+
         // Renvoie l'entité à dessiner sur pos, ou std::nullopt (précondition : pos dans la carte)
         std::optional<Occupant> OccupantAt(const core::GridPos pos) const;
 
-        // Indique si un immeuble en building recouvre une rue (il est alors dessiné en trottoir bas)
+        // Indique si un immeuble en building recouvre une rue déjà vue (il est alors dessiné en trottoir bas ;
+        // une rue cachée ne trahit pas son tracé)
         bool HidesCorridor(const core::GridPos building) const;
 
         // Indique si un immeuble en building recouvre une case importante (il est alors transparent)
@@ -103,11 +110,17 @@ export namespace ui {
         // Renvoie l'index de pos dans les tables (précondition, vérifiée par assert : pos dans la carte)
         std::size_t IndexInside(const core::GridPos pos) const;
 
+        // Indique si pos est une rue déjà vue
+        bool IsRevealedCorridor(const core::GridPos pos) const;
+
         // Indique si building recouvre une case pour laquelle test renvoie true
         bool CoversAny(const core::GridPos building, bool (SceneIndex::* const test)(core::GridPos) const) const;
 
-        // Active la surcouche member sur chaque case de tiles
-        void Mark(const std::vector<core::GridPos>& tiles, bool TileLayers::* const member);
+        // Active la surcouche member sur chaque case de tiles (sur les cases cachées seulement si evenInFog)
+        void Mark(const std::vector<core::GridPos>& tiles, bool TileLayers::* const member, const bool evenInFog);
+
+        // Cases cachées : celles que fog n'a pas encore révélées
+        void MarkHidden(const core::FogOfWar& fog);
 
         // Surcouches de la scène et case survolée
         void MarkLayers(const SceneView& scene);
@@ -115,11 +128,14 @@ export namespace ui {
         // Rues : cases praticables qui ne sont dans aucune salle
         void MarkCorridors(const core::Dungeon& dungeon);
 
-        // Entités : case où les dessiner, et cases qu'aucun immeuble ne doit cacher
+        // Entités visibles (hors des cases cachées) : case où les dessiner, et cases qu'aucun immeuble ne doit cacher
         void MarkOccupants(const SceneView& scene);
 
         // Pose occupant sur pos (case importante)
         void Place(const core::GridPos pos, const Occupant occupant);
+
+        // Pose occupant sur pos seulement si pos n'est pas cachée par le brouillard
+        void PlaceIfVisible(const core::GridPos pos, const Occupant occupant);
 
         // Marque pos comme case qu'aucun immeuble ne doit cacher
         void MarkImportant(const core::GridPos pos);
@@ -129,6 +145,7 @@ export namespace ui {
         std::vector<TileLayers> layers{};
         std::vector<bool> important{};
         std::vector<bool> corridor{};
+        std::vector<bool> hidden{};
         std::vector<std::optional<Occupant>> occupants{};
     };
 

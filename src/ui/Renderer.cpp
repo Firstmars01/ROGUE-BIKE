@@ -240,6 +240,9 @@ namespace ui {
         // Immeuble à moitié transparent quand il cache une entité ou la case visée
         constexpr Color seeThroughTint{255, 255, 255, 90};
 
+        // Brouillard de guerre : silhouette très sombre (on devine le sol et les immeubles)
+        constexpr Color fogTint{38, 40, 58, 255};
+
         // Dessine un triangle plein quel que soit l'ordre des sommets
         // (raylib n'affiche que les triangles donnés dans le sens inverse des aiguilles d'une montre)
         void FillTriangle(const Vector2 a, const Vector2 b, const Vector2 c, const Color color) {
@@ -271,16 +274,19 @@ namespace ui {
             return std::nullopt;
         }
 
-        // Dessine les surcouches d'une case praticable : quadrillage puis remplissage éventuel
-        void DrawTileOverlays(const ScreenPos center, const TileLayers& layers) {
+        // Dessine les surcouches d'une case praticable : quadrillage (sauf dans le brouillard, hidden) puis
+        // remplissage éventuel
+        void DrawTileOverlays(const ScreenPos center, const TileLayers& layers, const bool hidden) {
             const auto top = Vector2{center.x, center.y - halfTileHeight};
             const auto left = Vector2{center.x - halfTileWidth, center.y};
             const auto bottom = Vector2{center.x, center.y + halfTileHeight};
             const auto right = Vector2{center.x + halfTileWidth, center.y};
-            DrawLineV(top, left, gridLineColor);
-            DrawLineV(left, bottom, gridLineColor);
-            DrawLineV(bottom, right, gridLineColor);
-            DrawLineV(right, top, gridLineColor);
+            if (!hidden) {
+                DrawLineV(top, left, gridLineColor);
+                DrawLineV(left, bottom, gridLineColor);
+                DrawLineV(bottom, right, gridLineColor);
+                DrawLineV(right, top, gridLineColor);
+            }
             if (const auto fill = OverlayColor(layers)) {
                 FillTriangle(top, left, bottom, *fill);
                 FillTriangle(top, bottom, right, *fill);
@@ -458,24 +464,28 @@ namespace ui {
                 const auto pos = core::GridPos{x, sum - x};
                 const auto center = GridToScreen(pos, origin);
                 const auto tile = grid.GetTile(pos).value_or(core::TileType::Empty);
+                // Case jamais vue : même décor, en silhouette sombre
+                const auto hidden = index.IsHidden(pos);
+                const auto tint = hidden ? fogTint : WHITE;
                 switch (tile) {
                     case core::TileType::Floor:
                         if (pos == dungeon.playerStart) {
-                            sprites->manhole.DrawOnTile(center);
+                            sprites->manhole.DrawOnTile(center, tint);
                         } else {
-                            (index.IsCorridor(pos) ? sprites->asphalt : sprites->pavement).DrawOnTile(center);
+                            (index.IsCorridor(pos) ? sprites->asphalt : sprites->pavement).DrawOnTile(center, tint);
                         }
                         break;
                     case core::TileType::Stairs:
-                        sprites->metro.DrawOnTile(center);
+                        sprites->metro.DrawOnTile(center, tint);
                         break;
                     case core::TileType::Wall:
                         if (index.HidesCorridor(pos)) {
                             // Trottoir bas devant une rue pour la laisser voir
-                            sprites->sidewalk.DrawOnTile(center);
+                            sprites->sidewalk.DrawOnTile(center, tint);
                         } else {
                             // Immeuble, transparent s'il cache une entité ou la case visée
-                            sprites->BuildingAt(pos).DrawOnTile(center, index.HidesImportant(pos) ? seeThroughTint : WHITE);
+                            sprites->BuildingAt(pos).DrawOnTile(center, hidden ? fogTint
+                                                                     : (index.HidesImportant(pos) ? seeThroughTint : WHITE));
                         }
                         break;
                     case core::TileType::Empty:
@@ -484,7 +494,7 @@ namespace ui {
 
                 // Surcouches et entités juste après leur case : les immeubles placés devant les recouvrent
                 if (tile == core::TileType::Floor || tile == core::TileType::Stairs) {
-                    DrawTileOverlays(center, index.LayersAt(pos));
+                    DrawTileOverlays(center, index.LayersAt(pos), hidden);
                 }
                 if (const auto occupant = index.OccupantAt(pos)) {
                     DrawOccupant(scene, *occupant, center, playerScreenX, *sprites, origin);

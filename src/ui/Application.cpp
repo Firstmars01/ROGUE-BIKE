@@ -77,7 +77,9 @@ namespace ui {
         hoveredDescend = game.IsOnOpenExit() && IsDescendButtonAt(mouse);
         const auto cell = renderer.CellAt(mouse, CameraFocus(), shake.Offset());
         const auto onButton = hoveredButton || hoveredDescend;
-        hoveredTile = !onButton && game.GetDungeon().grid.IsWalkable(cell) ? std::optional{cell} : std::nullopt;
+        // Case survolée : praticable et déjà vue (une case dans le brouillard n'est ni éclaircie ni cliquable)
+        hoveredTile = !onButton && game.GetDungeon().grid.IsWalkable(cell) && game.IsRevealed(cell)
+                          ? std::optional{cell} : std::nullopt;
 
         // Molette : zoom par paliers
         if (const auto wheel = GetMouseWheelMove(); wheel > 0.0f) {
@@ -352,7 +354,7 @@ namespace ui {
         const auto attackArea = target ? game.AttackArea(*selectedAttack, *target) : noTiles;
         const auto dangerTiles = game.ImminentStrikeTiles(dangerWarning);
 
-        renderer.DrawScene(SceneView{game.GetDungeon(), game.GetPlayer(), character, game.GetEnemies(), game.GetCivilians(),
+        renderer.DrawScene(SceneView{game.GetDungeon(), game.GetFog(), game.GetPlayer(), character, game.GetEnemies(), game.GetCivilians(),
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
                                      hoveredTile, effects, animator}, CameraFocus(), shake.Offset());
         if (inStartMenu) {

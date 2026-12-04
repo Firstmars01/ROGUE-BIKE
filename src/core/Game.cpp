@@ -206,6 +206,10 @@ namespace core {
         return fog.IsRevealed(pos);
     }
 
+    const FogOfWar& Game::GetFog() const noexcept {
+        return fog;
+    }
+
     void Game::RevealAroundPlayer() {
         std::ranges::copy(fog.RevealAround(dungeon, player->GetPosition()), std::back_inserter(revealedTiles));
     }
