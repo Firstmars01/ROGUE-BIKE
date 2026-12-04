@@ -167,14 +167,14 @@ TEST_CASE("Les effets disparaissent une fois termines", "[effects]") {
 }
 
 TEST_CASE("Toutes les attaques ont un effet, et les objets lances retombent sur la case visee", "[effects]") {
-    // Les 18 attaques des personnages et les 3 des adversaires
-    auto attacks = std::vector<Attack>{knifeStab, batSwing, shockwave};
+    // Les 18 attaques des personnages, les 2 des voyous et les 4 des boss
+    auto attacks = std::vector<Attack>{knifeStab, batSwing, shockwave, policeShot, caneStrike, carCharge};
     for (const auto kind : allCharacters) {
         for (const auto& attack : MakePlayer(kind, GridPos{0, 0})->GetAttacks()) {
             attacks.push_back(attack);
         }
     }
-    REQUIRE(attacks.size() == 21);
+    REQUIRE(attacks.size() == 24);
 
     const auto from = GridPos{2, 2};
     const auto target = GridPos{6, 2};
@@ -183,10 +183,12 @@ TEST_CASE("Toutes les attaques ont un effet, et les objets lances retombent sur 
         effects.Add(MakeEvent(attack, from, target, {target}));
         REQUIRE_FALSE(effects.GetParticles().empty());
 
-        // Un objet lancé part en premier et retombe exactement au centre de la case visée
+        // Un objet lancé (après l'éclair au canon pour la balle) retombe exactement au centre de la case visée
         const auto projectile = Effects::ProjectileOf(attack.id);
         if (projectile) {
-            auto thrown = effects.GetParticles().front();
+            const auto found = std::ranges::find(effects.GetParticles(), *projectile, &Particle::sprite);
+            REQUIRE(found != effects.GetParticles().end());
+            auto thrown = *found;
             REQUIRE(thrown.sprite == *projectile);
             REQUIRE(IsProjectile(thrown.sprite));
             thrown.time.age = thrown.time.duration;

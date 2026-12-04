@@ -38,10 +38,10 @@ export namespace ui {
         void Run();
 
     private:
-        // Clavier et souris : menu de démarrage, écran de mort ou pause s'ils sont affichés, sinon pause (Échap), zoom,
-        // bouton Descendre (sur la bouche de métro ouverte) (molette), choix d'une attaque
-        // (1/2/3 ou boutons), visée et attaque (clic gauche), annulation (clic droit), déplacement
-        // (clic gauche sans attaque choisie)
+        // Clavier et souris : menu de démarrage, écran de mort ou pause s'ils sont affichés, sinon pause (Échap),
+        // zoom (molette), bouton Descendre (sur la bouche de métro ouverte), choix d'une attaque (1/2/3 ou boutons),
+        // visée et attaque (clic gauche), annulation (clic droit), déplacement (clic gauche sans attaque choisie).
+        // Pendant le mouvement affiché du joueur, les clics de déplacement, d'attaque et de descente sont ignorés.
         void HandleInput();
 
         // Menu de démarrage : survol des cartes et des boutons ; clic sur une carte (choix du personnage),
@@ -104,8 +104,9 @@ export namespace ui {
         // sinon la case sous la souris (std::nullopt s'il n'y en a pas)
         std::optional<core::GridPos> AttackTarget() const;
 
-        // Fait avancer la partie de elapsed (sauf dans le menu de démarrage et en pause : tout est figé), crée les effets de ses nouvelles frappes et les fait vieillir,
-        // et compte le temps écoulé depuis la mort du joueur
+        // Fait avancer la partie de elapsed (sauf dans le menu de démarrage et en pause : tout est figé ; moins le temps
+        // de l'arrêt à l'impact), crée les effets et les réactions (secousse, recul) de ses nouvelles frappes, fait avancer
+        // effets, mouvements, caméra et secousse, et compte le temps écoulé depuis la mort du joueur
         void Update(const core::Seconds elapsed);
 
         // Dans le menu de démarrage : le quartier figé, le menu, puis le sprite de chaque personnage dans sa carte. Sinon : la partie, la barre d'attaques,

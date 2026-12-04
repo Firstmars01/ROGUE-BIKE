@@ -2,7 +2,9 @@
 
 Jeu de rôle tactique en temps réel en vue isométrique (pixel art 2.5D), réalisé en C++23 moderne (TP noté C++ Moderne, esimed).
 Le joueur choisit l'un des 6 personnages (motard, membre de gang, biker, pilote de cross, motarde, livreur), puis parcourt des quartiers générés procéduralement (places reliées par des rues), part d'une plaque d'égout, affronte des voyous et un boss tiré au hasard (chef de gang, policier, mamie à la canne ou voiture) au milieu de joggeurs qui se promènent, puis rejoint la bouche de métro pour descendre à l'étage suivant.
+Une fois les voyous et le boss vaincus, la bouche de métro s'ouvre et le joueur descend à l'étage suivant, plus difficile, pour aller le plus loin possible.
 Plus une attaque inflige de dégâts, plus elle progresse : à chaque rang, le joueur choisit un bonus (dégâts, recharge, zone, portée, immobilisation) ou un effet spécial (brûlure, étourdissement, recul, vol de vie).
+Le jeu est animé uniquement par le code (sans nouveaux sprites) : déplacements en glissade ou en saut, personnages qui respirent au repos, caméra qui suit en douceur, recul des entités touchées, secousse de l'écran et arrêt à l'impact.
 Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autre prépare le quartier suivant.
 
 ## Technologies
@@ -35,6 +37,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
 │   │   ├── Grid.ixx / Grid.cpp                         # core.grid : GridPos, Direction, TileType, Grid
 │   │   ├── Attacks.ixx / Attacks.cpp                   # core.attacks : Attack, zones d'effet, ligne de vue, Cooldown
 │   │   ├── Skills.ixx / Skills.cpp                     # core.skills : rangs des attaques, bonus, attaque améliorée
+│   │   ├── Fog.ixx / Fog.cpp                           # core.fog : brouillard de guerre (salles, rues, rayon de vision)
 │   │   ├── Pathfinding.ixx / Pathfinding.cpp           # core.pathfinding : zones de déplacement (marche, lignes droites, diagonales, saut)
 │   │   ├── Entities.ixx / Entities.cpp                 # core.entities : Entity -> Player (abstraite), Civilian ; Entity -> Hostile -> Enemy
 │   │   ├── Bosses.ixx / Bosses.cpp                     # core.bosses : Boss (abstraite) -> 4 boss, création et tirage
@@ -72,6 +75,7 @@ Deux threads tournent à côté du jeu : l'un calcule les pas des civils, l'autr
     ├── BossPatternsTests.cpp
     ├── CharactersTests.cpp
     ├── DungeonGeneratorTests.cpp
+    ├── FogTests.cpp
     ├── IsoMathTests.cpp
     ├── EffectsTests.cpp
     ├── AnimationTests.cpp
@@ -128,10 +132,11 @@ python tools/GenerateSprites.py
 | Menu de démarrage : clic sur « Jouer » | Lance la partie avec le personnage choisi |
 | Menu de démarrage : clic sur « Quitter » | Quitte le jeu |
 | Survol de la souris | La case visée est éclaircie |
-| Clic gauche sur une case bleue (aucune attaque choisie) | Le joueur s'y téléporte (un clic hors de la zone ne fait rien) |
+| Clic gauche sur une case bleue (aucune attaque choisie) | Le joueur y glisse (le pilote de cross y saute) ; un clic hors de la zone ne fait rien, un clic pendant le mouvement est ignoré |
 | `1`, `2`, `3` ou clic sur un bouton en bas | Choisit l'une des 3 attaques du personnage (un second appui annule) |
 | Clic gauche avec une attaque choisie | Attaque la case visée (une attaque de portée 0 frappe toujours autour du joueur) ; retour au déplacement si l'attaque part |
 | Clic droit | Annule l'attaque choisie |
+| Clic sur « Descendre (etage N) » | Sur la bouche de métro ouverte : passe à l'étage suivant |
 | Molette | Zoom par paliers x1 à x4 (x1 : vue fixe de toute la carte ; à partir de x2 : caméra qui suit le joueur en douceur) |
 | Écran de mort : `Entrée` ou bouton « Rejouer » | Nouvelle partie à l'étage 1 avec le même personnage |
 | Écran de mort : `M` ou bouton « Menu » | Revient au menu de démarrage (choix du personnage) |
@@ -145,17 +150,17 @@ python tools/GenerateSprites.py
 ### Affichage
 
 - Plein écran sans bordure. Le jeu est dessiné sur un canevas fixe de 1920x1080, mis à l'échelle et centré si l'écran a une autre taille ; la souris est convertie de la même façon.
-- Caméra : au lancement (zoom x1), vue fixe de toute la carte ; à partir de x2, la caméra se recentre instantanément sur le joueur. Paliers entiers pour garder le pixel art net. La barre d'attaques et l'aide ne sont pas zoomées.
-- L'étage, le zoom courant et l'aide sont affichés en haut à gauche, avec l'état du quartier suivant (« pret » ou « en preparation »).
+- Caméra : au lancement (zoom x1), vue fixe de toute la carte ; à partir de x2, la caméra suit le joueur en douceur (voir « Animations »). Paliers entiers pour garder le pixel art net. La barre d'attaques et l'aide ne sont pas zoomées.
+- L'étage, le zoom courant et l'aide sont affichés en haut à gauche, avec l'état de l'étage suivant (« Etage suivant : pret » ou « en preparation »).
 
 ### Entités
 
 | Entité | Sprite | PV | Attaques | Règles |
 |---|---|---|---|---|
 | Joueur (6 personnages au choix) | Voir « Personnages » ; barre verte | 100 | 3 par personnage | Part de la plaque d'égout ; zone de déplacement propre à son personnage |
-| Ennemi (voyou rapide ou costaud, au hasard) | Rapide : sweat vert en trottinette ; costaud : blouson bordeaux en rollers ; barre rouge | 75 | Couteau (rapide) ou Batte (costaud) | 2 à 5 par salle selon sa surface (5x5 : 2, 10x10 : 5) ; jamais dans la salle de départ ni dans celle du boss |
+| Ennemi (voyou rapide ou costaud, au hasard) | Rapide : sweat vert en trottinette ; costaud : blouson bordeaux en rollers ; barre rouge | 75 à l'étage 1 (+10 % par étage) | Couteau (rapide) ou Batte (costaud), dégâts +10 % par étage | 2 à 5 par salle selon sa surface (5x5 : 2, 10x10 : 5) ; jamais dans la salle de départ ni dans celle du boss |
 | Civil (joggeur) | Débardeur turquoise et bandeau, en pleine course ; barre bleu clair | 30 | Aucune | 1 à 3 par salle de voyous selon sa surface (5x5 : 1, 10x10 : 3), jamais sur un voyou ; avance d'une case toutes les 0,8 s, au hasard, sans quitter sa salle |
-| Boss (tiré au hasard à chaque étage, jamais le même deux fois de suite) | Chef de gang : cycliste en maillot jaune ; policier : uniforme bleu, casquette et pistolet ; mamie : chignon gris, robe violette et canne ; voiture : berline rouge ; barre rouge large | Chef de gang 1000, policier 700, mamie 600, voiture 1400 | Onde de choc, tir, canne, charge | Occupe 2x2 cases, collé à la bouche de métro du côté d'où arrive le couloir ; seul dans sa salle (au moins 8x8) |
+| Boss (tiré au hasard à chaque étage, jamais le même deux fois de suite) | Chef de gang : cycliste en maillot jaune ; policier : uniforme bleu, casquette et pistolet ; mamie : chignon gris, robe violette et canne ; voiture : berline rouge ; barre rouge large | Chef de gang 1000, policier 700, mamie 600, voiture 1400 à l'étage 1 (+10 % par étage) | Onde de choc, tir, canne, charge | Occupe 2x2 cases, collé à la bouche de métro du côté d'où arrive le couloir ; seul dans sa salle (au moins 8x8) |
 
 - La zone de déplacement du joueur s'affiche en bleu (forme et taille selon le personnage).
 - Chaque entité reçoit de la partie un identifiant unique et stable (`Entity::GetId`, attribué une seule fois : joueur, ennemis, civils, puis boss). Il suit l'entité quand elle bouge ou que d'autres meurent : l'interface s'en sert pour animer chaque entité.
@@ -175,6 +180,12 @@ python tools/GenerateSprites.py
 - Un immeuble qui cache le joueur, un ennemi, un civil, le boss ou la case visée devient à moitié transparent.
 - Le dessin d'une image prépare d'abord des tables indexées par case (`ui::SceneIndex` : surcouches, rues, cases à ne pas cacher, entité à dessiner) : chaque case est ensuite traitée en temps constant, sans reparcourir les listes d'entités.
 - La graine d'un étage est son numéro (`Game::SeedForLevel`) : l'étage 1 est toujours le même quartier.
+
+### Étages
+
+- La bouche de métro reste fermée (c'est un obstacle) tant qu'il reste un voyou ou le boss. Quand l'étage est vidé, elle s'ouvre : le joueur s'y rend et le bouton « Descendre (etage N) » apparaît au-dessus de la barre d'attaques.
+- À chaque étage : nouveau quartier (préparé à l'avance par un thread), nouveau boss tiré au hasard, voyous et boss plus forts (PV et dégâts +10 % de leur valeur de base par étage), joueur à 100 PV.
+- Conservés d'un étage à l'autre : le personnage, la progression des attaques (rangs et bonus) et les statistiques. Une mort remet tout à zéro.
 
 ### Personnages (modules `core.entities`, `core.characters` et `core.pathfinding`)
 
@@ -303,7 +314,7 @@ Chaque bonus ne peut être pris qu'une fois par attaque. Les effets spéciaux ne
 - Boss : le tir visé du policier fait un éclair au canon puis une balle qui vole jusqu'à la case visée (le tir en croix n'a que l'éclair et les impacts) ; la canne de la mamie fait un arc brun ; la charge de la voiture soulève de la fumée au départ puis de la poussière case après case ; la voiture étourdie a des étoiles au-dessus d'elle ; quand la mamie se soigne, une croix et un chiffre vert (« +60 ») montent au-dessus d'elle.
 - Au réveil du boss, un bandeau doré « Boss : Mamie a la canne ! » s'affiche en haut de l'écran pendant 2,5 s, puis s'efface (`Game::TakeBossEvents`, `Effects::GetBanner`).
 - Sprites `fx_*.png` et `boss*.png` générés par `tools/GenerateSprites.py` (les sprites déjà existants ne changent pas quand on le relance). Particules : trajectoire calculée (`départ + vitesse × t + gravité × t² / 2`), taille et opacité selon l'avancement ; fonctions `constexpr` testées sans raylib.
-- Un objet lancé (`ProjectileOf`) retombe exactement au centre de la case visée, et l'effet d'arrivée attend la fin du vol (vérifié par les tests pour les 21 attaques).
+- Un objet lancé (`ProjectileOf`) retombe exactement au centre de la case visée, et l'effet d'arrivée attend la fin du vol (vérifié par les tests pour les 24 attaques : personnages, voyous et boss).
 - Les effets sont purement visuels : les dégâts sont appliqués par `core` au moment de la frappe.
 
 ### Animations (modules `ui.animation` et `ui.impact`)
@@ -345,7 +356,7 @@ raylib ne dessine que depuis le thread principal, et la partie n'est jamais part
 | Thread | Rôle | Échanges |
 |---|---|---|
 | Pas des civils (`WanderWorker`) | Choisit le pas de chaque civil prêt à bouger (`core.wander`) | La partie dépose une demande (case, salle, cases occupées) ; à l'image suivante, elle applique la réponse si le civil est toujours là et que la case est encore libre |
-| Quartier suivant (`DungeonPreloader`) | Génère l'étage graine + 1 pendant qu'on joue | `Prepare(graine)` lance la génération, `Take(graine)` remet l'étage prêt (ou l'attend, ou le génère tout de suite s'il n'était pas demandé) : « Nouveau quartier » et `R` sont immédiats |
+| Quartier suivant (`DungeonPreloader`) | Génère l'étage graine + 1 pendant qu'on joue | `Prepare(graine)` lance la génération, `Take(graine)` remet l'étage prêt (ou l'attend, ou le génère tout de suite s'il n'était pas demandé) : la descente est immédiate |
 
 - `std::jthread` démarré à la construction, arrêté et attendu automatiquement à la destruction (RAII) ; `std::condition_variable_any` avec `std::stop_token` : le thread dort tant qu'il n'a rien à faire et se réveille aussi pour s'arrêter.
 - Les calculs se font hors du verrou : le jeu n'est jamais bloqué par un thread qui travaille.
@@ -354,7 +365,7 @@ raylib ne dessine que depuis le thread principal, et la partie n'est jamais part
 
 ### Tests
 
-Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `BossesTests` vérifie les 4 boss (fiches, appels à travers `Boss`, PV par étage), le tirage sans répétition sur 50 graines, le boss transmis à la partie, le policier (case verrouillée, passage en deuxième phase, alternance des tirs) et la mamie (dégâts croissants plafonnés, soin en deuxième phase seulement) ; `EffectsTests` vérifie aussi les effets des boss (éclair et balle du tir visé, tir en croix sans balle, canne, charge, bandeau qui s'efface, soin) ; `GameTests` vérifie que le réveil du boss n'est annoncé qu'une fois ; `GameTests` et `EntitiesTests` vérifient aussi les identifiants (uniques sur 50 étages, attribués une seule fois, conservés quand une autre entité meurt) ; `BossPatternsTests` vérifie les tirs en croix arrêtés par les murs, le tir visé bloqué par les murs, la direction de la charge et le couloir de la charge (bord, mur, coins en diagonale, joueur traversé, boucle bornée) ; `GameTests` vérifie aussi le tir du policier et la charge de la voiture dans une partie, et que la voiture reste sur un sol libre de sa salle sur 50 graines ; `BossesTests` vérifie aussi l'étourdissement de la voiture et la deuxième phase du chef de gang et de la voiture ; `SkillsTests` vérifie la progression des attaques (rangs, choix des bonus, plafonds, bonus proposés sur 50 graines) ; `UpgradeMenuTests` vérifie les textes et les cartes du choix de bonus ; `HudTests` vérifie le rang et la barre de progression des boutons ; `EffectsTests` vérifie aussi les effets de progression (« Rang N ! », clignotement du bouton, brûlure, PV rendus, étourdissement, recul) ; `GameTests` et `EntitiesTests` vérifient aussi les effets spéciaux (brûlure comptée dans les statistiques et la progression, étourdissement, recul bloqué au bord d'une salle, vol de vie borné), les dégâts crédités, la partie figée pendant le choix, les choix enchaînés et la progression reprise d'un étage à l'autre ; `AnimationTests` vérifie les durées, les trajectoires (saut à pleine hauteur à mi-chemin, glissement ralenti) et l'animateur (première apparition sur place, reprise d'un mouvement interrompu, recul en glissade une seule fois, durée négative et identifiant 0 ignorés, entités oubliées), les postures (balancement et respiration bornés sur 50 identifiants, posture qui se répète, inclinaison selon le sens du mouvement) et la caméra (même trajet quel que soit le nombre d'images, 98 % du chemin en 0,2 s, placée directement au début), le recul (immédiat ou à l'arrivée du coup, retour en place, cas invalides ignorés) ; `ImpactTests` vérifie le choix des réactions (boss, explosions, joueur touché, objet lancé sans arrêt à l'impact), la secousse (bornée, retardée, finie) et l'arrêt à l'impact (temps donné à la partie, pas de cumul) ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
+Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du générateur sont répétés sur 50 graines (`GENERATE`) : dimensions, placement des salles, accessibilité de la sortie et de toutes les salles, murs d'une case, placement des ennemis, des civils et du boss, reproductibilité. `EffectsTests` vérifie les effets sans raylib : durées, trajectoires (le cocktail retombe exactement sur la case visée), effets propres à chaque attaque, clignotements et chiffres de dégâts. `DeathScreenTests` vérifie les textes de l'écran de mort (durées, statistiques) et la position de ses boutons ; `WidgetsTests` vérifie le placement des boutons et des cartes du menu, les clics, les boutons « Jouer » et « Quitter », les 3 boutons de la pause et les noms des formes de zone ; `CharactersTests` vérifie les 6 personnages (nom, vitesse, attaques toutes différentes, forme de zone, ordre du menu) et la règle « plus rapide = moins de dégâts » ; `PathfindingTests` vérifie les 4 formes de zone ; `BossesTests` vérifie les 4 boss (fiches, appels à travers `Boss`, PV par étage), le tirage sans répétition sur 50 graines, le boss transmis à la partie, le policier (case verrouillée, passage en deuxième phase, alternance des tirs) et la mamie (dégâts croissants plafonnés, soin en deuxième phase seulement) ; `EffectsTests` vérifie aussi les effets des boss (éclair et balle du tir visé, tir en croix sans balle, canne, charge, bandeau qui s'efface, soin) ; `GameTests` vérifie que le réveil du boss n'est annoncé qu'une fois ; `GameTests` et `EntitiesTests` vérifient aussi les identifiants (uniques sur 50 étages, attribués une seule fois, conservés quand une autre entité meurt) ; `BossPatternsTests` vérifie les tirs en croix arrêtés par les murs, le tir visé bloqué par les murs, la direction de la charge et le couloir de la charge (bord, mur, coins en diagonale, joueur traversé, boucle bornée) ; `GameTests` vérifie aussi le tir du policier et la charge de la voiture dans une partie, et que la voiture reste sur un sol libre de sa salle sur 50 graines ; `BossesTests` vérifie aussi l'étourdissement de la voiture et la deuxième phase du chef de gang et de la voiture ; `SkillsTests` vérifie la progression des attaques (rangs, choix des bonus, plafonds, bonus proposés sur 50 graines) ; `UpgradeMenuTests` vérifie les textes et les cartes du choix de bonus ; `HudTests` vérifie le rang et la barre de progression des boutons ; `EffectsTests` vérifie aussi les effets de progression (« Rang N ! », clignotement du bouton, brûlure, PV rendus, étourdissement, recul) ; `GameTests` et `EntitiesTests` vérifient aussi les effets spéciaux (brûlure comptée dans les statistiques et la progression, étourdissement, recul bloqué au bord d'une salle, vol de vie borné), les dégâts crédités, la partie figée pendant le choix, les choix enchaînés et la progression reprise d'un étage à l'autre ; `AnimationTests` vérifie les durées, les trajectoires (saut à pleine hauteur à mi-chemin, glissement ralenti) et l'animateur (première apparition sur place, reprise d'un mouvement interrompu, recul en glissade une seule fois, durée négative et identifiant 0 ignorés, entités oubliées), les postures (balancement et respiration bornés sur 50 identifiants, posture qui se répète, inclinaison selon le sens du mouvement) et la caméra (même trajet quel que soit le nombre d'images, 98 % du chemin en 0,2 s, placée directement au début), le recul (immédiat ou à l'arrivée du coup, retour en place, cas invalides ignorés) ; `ImpactTests` vérifie le choix des réactions (boss, explosions, joueur touché, objet lancé sans arrêt à l'impact), la secousse (bornée, retardée, finie) et l'arrêt à l'impact (temps donné à la partie, pas de cumul) ; `FogTests` vérifie le brouillard de guerre (tout caché au départ, salle et rue révélées en entier avec leurs murs, rayon de vision de 3 cases arrêté par les murs, case révélée une seule fois, joueur hors de la carte, et sur 50 graines : salle de départ révélée, sortie et boss cachés, rien de révélé loin du départ) ; `SceneTests` vérifie les tables d'une image (surcouches, rues, occupants, immeubles qui cachent une case) ; `GridTests` vérifie aussi le calcul d'index (`CellIndex`) et `AppendUnique` ; `GameTests` vérifie les statistiques et le comportement des civils (pas, obstacles, dégâts, +10 PV). `WanderTests` vérifie les règles des pas, `WanderWorkerTests` le thread des pas (réponses valides, 4 threads qui déposent des demandes en même temps, arrêt avec des demandes en attente) et `DungeonPreloaderTests` le thread de préparation (étage identique, attente, demande remplacée, arrêt pendant une génération). `Game::SyncCivilianSteps()` permet aux tests d'attendre les réponses du thread pour rester reproductibles.
 
 ## Conventions de code
 
@@ -362,8 +373,9 @@ Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du 
 - Modules, espaces de noms, données, paramètres et variables en `camelCase`, sans préfixe
 - Chaque module est séparé en interface `.ixx` (déclarations commentées : rôle, paramètres, retour) et implémentation `.cpp` (`module nom;`, commentaires sur les étapes importantes uniquement)  ; seules les constantes, les fonctions `constexpr` et les modèles (`template`) restent dans l'interface
 - Pas de code mort ni de code dupliqué
-- `struct` uniquement pour les données sans code (`GridPos`, `Dungeon`, `SceneView`), `class` pour le reste
-- Polymorphisme : classes de base abstraites (`Entity`, `Player`, `Hostile`), classes concrètes `final`, appels à travers la classe de base
+- `struct` uniquement pour les données sans code (`GridPos`, `Dungeon`, `SceneView`, `Motion`, `Pose`, `Impact`), `class` pour le reste
+- Polymorphisme : classes de base abstraites (`Entity`, `Player`, `Hostile`, `Boss`), classes concrètes `final`, appels à travers la classe de base
+- Modèles (CRTP) : `PlayableCharacter<Personnage>` et `BossOf<Boss>` écrivent une seule fois ce qui est commun aux personnages et aux boss
 - `const` sur les paramètres, y compris dans les déclarations des `.ixx`
 - Initialisation `{}`, `auto`, `const` dès que possible
 - Gestion mémoire : `std::unique_ptr` pour la possession, références pour l'accès ; aucun `new`/`delete`, ni `std::shared_ptr`/`std::weak_ptr` ; pas de `std::span`
@@ -381,6 +393,7 @@ Lancer `tests` : Catch2 affiche le résultat (`All tests passed`). Les tests du 
 - Threads sûrs : aucune donnée de la partie partagée (copies dans les demandes, grille copiée dans le thread des pas), files protégées par un `std::mutex`, threads arrêtés et attendus à la destruction (`std::jthread`) même avec des demandes en attente. Une réponse du thread des pas est revérifiée avant d'être appliquée (la partie a pu changer entre-temps).
 - Une erreur de génération dans le thread de préparation n'y est pas perdue : l'étage est regénéré par le jeu et l'erreur remonte normalement jusqu'à `main`.
 - Effets visuels bornés : `TakeStrikeEvents()` vide la liste des frappes à chaque lecture, et chaque effet est retiré dès qu'il est terminé (pas d'accumulation en mémoire). Une durée négative est ignorée.
+- Animations bornées : les entités mortes sont oubliées par l'animateur, tout est remis à zéro à chaque étage, les horloges du repos et de la secousse sont ramenées dans un intervalle fixe, 8 secousses au plus en attente, durée d'une glissade comptée sur 40 cases au plus, arrêt à l'impact sans cumul (la partie ne peut pas rester figée). Les animations sont purement visuelles : `core` reste seul juge des positions, des dégâts et des entrées (un clic ignoré pendant un mouvement n'est jamais rejoué).
 - Valeurs invalides (dimensions de grille, de carte ou de salle, PV ≤ 0, génération impossible) refusées par une exception dédiée `core::GameException`.
 - Les PV ne deviennent jamais négatifs et des dégâts négatifs sont ignorés.
 - Les déplacements sont validés dans `core` (portée, murs, obstacles), jamais seulement dans l'interface.
