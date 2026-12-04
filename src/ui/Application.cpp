@@ -78,7 +78,7 @@ namespace ui {
         const auto cell = renderer.CellAt(mouse, CameraFocus(), shake.Offset());
         const auto onButton = hoveredButton || hoveredDescend;
         // Case survolée : praticable et déjà vue (une case dans le brouillard n'est ni éclaircie ni cliquable)
-        hoveredTile = !onButton && game.GetDungeon().grid.IsWalkable(cell) && game.IsRevealed(cell)
+        hoveredTile = !onButton && game.GetDungeon().grid.IsWalkable(cell) && game.GetFog().IsRevealed(cell)
                           ? std::optional{cell} : std::nullopt;
 
         // Molette : zoom par paliers
@@ -213,6 +213,8 @@ namespace ui {
         preloader.Prepare(NextLevelSeed());
         effects.Clear();
         animator.Clear();
+        reveal.Clear();
+        game.TakeRevealedTiles();   // zone de départ visible tout de suite : seules les découvertes suivantes apparaissent en fondu
         camera.Clear();
         shake.Clear();
         hitStop.Clear();
@@ -315,6 +317,9 @@ namespace ui {
         // Mouvements affichés : nouvelles cases de cette image, puis avancement (ils continuent pendant un choix de bonus)
         SyncAnimations();
         animator.Update(elapsed);
+        // Cases révélées par le dernier déplacement : fondu du sombre à leur couleur
+        reveal.Start(game.TakeRevealedTiles());
+        reveal.Update(elapsed);
         camera.Follow(PlayerShownAt(), elapsed);
         shake.Update(elapsed);
         if (game.GetState() == core::GameState::GameOver) {
@@ -356,7 +361,7 @@ namespace ui {
 
         renderer.DrawScene(SceneView{game.GetDungeon(), game.GetFog(), game.GetPlayer(), character, game.GetEnemies(), game.GetCivilians(),
                                      game.GetBoss(), reachableTiles, attackTargets, attackArea, dangerTiles,
-                                     hoveredTile, effects, animator}, CameraFocus(), shake.Offset());
+                                     hoveredTile, effects, animator, reveal}, CameraFocus(), shake.Offset());
         if (inStartMenu) {
             DrawStartMenu(roster, static_cast<std::size_t>(character), hoveredCard, hoveredStartButton);
             for (auto index = std::size_t{0}; index < core::allCharacters.size(); ++index) {

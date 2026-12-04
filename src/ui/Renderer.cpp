@@ -293,28 +293,45 @@ namespace ui {
             }
         }
 
+        // Renvoie color avec l'opacité opacity (0 à 1)
+        Color WithOpacity(const Color color, const float opacity) {
+            return Color{color.r, color.g, color.b,
+                         static_cast<unsigned char>(std::clamp(opacity, 0.0f, 1.0f) * static_cast<float>(color.a))};
+        }
+
+        // Renvoie la couleur entre from (t = 0) et to (t = 1), composante par composante
+        Color Blend(const Color from, const Color to, const float t) {
+            const auto part = std::clamp(t, 0.0f, 1.0f);
+            const auto mix = [part](const unsigned char a, const unsigned char b) {
+                return static_cast<unsigned char>(static_cast<float>(a) + (static_cast<float>(b) - static_cast<float>(a)) * part);
+            };
+            return Color{mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b), mix(from.a, to.a)};
+        }
+
         // Dessine entity avec sprite posé sur ground (retourné si flipped, teinté par tint), sa barre de vie
-        // au-dessus et, si countdown est fourni, le temps avant sa prochaine frappe au-dessus de la barre
+        // au-dessus et, si countdown est fourni, le temps avant sa prochaine frappe au-dessus de la barre.
+        // L'opacité de tint s'applique aussi à la barre et au compteur (fondu d'une entité qui apparaît).
         void DrawCharacter(const Animator& animator, const ScreenPos ground, const core::Entity& entity,
                            const TileSprite& sprite, const bool flipped, const Color tint, const HealthBarStyle& bar,
                            const std::optional<core::Seconds> countdown = std::nullopt) {
             const auto feet = ScreenPos{ground.x, ground.y + footOffset};
             // Posture animée (repos ou mouvement) ; la barre de vie reste fixe au-dessus des pieds
             sprite.DrawStanding(feet, flipped, tint, animator.PoseOf(entity.GetId()));
+            const auto opacity = static_cast<float>(tint.a) / 255.0f;
 
             const auto ratio = static_cast<float>(entity.GetHealth()) / static_cast<float>(entity.GetMaxHealth());
             const auto left = feet.x - bar.width / 2.0f;
             const auto top = feet.y - sprite.Height() - healthBarGap - healthBarHeight;
             DrawRectangleRec(Rectangle{left - 1.0f, top - 1.0f, bar.width + 2.0f, healthBarHeight + 2.0f},
-                             healthBackgroundColor);
-            DrawRectangleRec(Rectangle{left, top, bar.width * ratio, healthBarHeight}, bar.fill);
+                             WithOpacity(healthBackgroundColor, opacity));
+            DrawRectangleRec(Rectangle{left, top, bar.width * ratio, healthBarHeight}, WithOpacity(bar.fill, opacity));
 
             if (countdown) {
                 const auto text = std::format("{:.1f}", countdown->count());
                 const auto textWidth = static_cast<float>(MeasureText(text.c_str(), countdownFontSize));
                 DrawText(text.c_str(), static_cast<int>(feet.x - textWidth / 2.0f),
                          static_cast<int>(top - countdownGap - static_cast<float>(countdownFontSize)), countdownFontSize,
-                         RAYWHITE);
+                         WithOpacity(RAYWHITE, opacity));
             }
         }
 
@@ -326,12 +343,6 @@ namespace ui {
         // Renvoie la teinte d'une entité en position : rouge si elle clignote, sinon normal
         Color TintAt(const Effects& effects, const core::GridPos position, const Color normal) {
             return effects.IsFlashing(position) ? hitTint : normal;
-        }
-
-        // Renvoie color avec l'opacité opacity (0 à 1)
-        Color WithOpacity(const Color color, const float opacity) {
-            return Color{color.r, color.g, color.b,
-                         static_cast<unsigned char>(std::clamp(opacity, 0.0f, 1.0f) * static_cast<float>(color.a))};
         }
 
         // Dessine text centré horizontalement sur center, avec une ombre noire d'un pixel
@@ -348,9 +359,10 @@ namespace ui {
         }
 
         // Dessine occupant, dont la case réelle a pour centre center, à sa position affichée, avec les textures sprites ;
-        // origin : centre de la case (0, 0) ; playerScreenX : abscisse affichée du joueur (les autres se tournent vers lui)
+        // origin : centre de la case (0, 0) ; playerScreenX : abscisse affichée du joueur (les autres se tournent vers lui) ;
+        // opacity : fondu de sa case tout juste révélée (1 : opaque)
         void DrawOccupant(const SceneView& scene, const Occupant& occupant, const ScreenPos center, const float playerScreenX,
-                          const Renderer::Sprites& sprites, const ScreenPos origin) {
+                          const Renderer::Sprites& sprites, const ScreenPos origin, const float opacity) {
             // Orientation : le joueur regarde vers la case visée, les autres vers le joueur
             switch (occupant.kind) {
                 case OccupantKind::Player: {
@@ -358,22 +370,25 @@ namespace ui {
                     const auto shown = ShownAt(scene, player, center);
                     const auto facesLeft = scene.hoveredTile && GridToScreen(*scene.hoveredTile, origin).x < shown.x;
                     DrawCharacter(scene.animator, shown, player, sprites.CharacterAt(scene.character), facesLeft,
-                                  TintAt(scene.effects, player.GetPosition(), player.IsLocked() ? lockedTint : WHITE), playerBar);
+                                  WithOpacity(TintAt(scene.effects, player.GetPosition(), player.IsLocked() ? lockedTint : WHITE),
+                                              opacity),
+                                  playerBar);
                     break;
                 }
                 case OccupantKind::Enemy: {
                     const auto& enemy = *scene.enemies[occupant.index];
                     const auto shown = ShownAt(scene, enemy, center);
                     const auto& sprite = enemy.GetKind() == core::EnemyKind::Fast ? sprites.fastEnemy : sprites.heavyEnemy;
-                    DrawCharacter(scene.animator, shown, enemy, sprite, playerScreenX < shown.x, TintAt(scene.effects, enemy.GetPosition(), WHITE),
-                                  enemyBar, CountdownOf(enemy));
+                    DrawCharacter(scene.animator, shown, enemy, sprite, playerScreenX < shown.x,
+                                  WithOpacity(TintAt(scene.effects, enemy.GetPosition(), WHITE), opacity), enemyBar,
+                                  CountdownOf(enemy));
                     break;
                 }
                 case OccupantKind::Civilian: {
                     const auto& civilian = scene.civilians[occupant.index];
                     const auto shown = ShownAt(scene, civilian, center);
                     DrawCharacter(scene.animator, shown, civilian, sprites.civilian, playerScreenX < shown.x,
-                                  TintAt(scene.effects, civilian.GetPosition(), WHITE), civilianBar);
+                                  WithOpacity(TintAt(scene.effects, civilian.GetPosition(), WHITE), opacity), civilianBar);
                     break;
                 }
                 case OccupantKind::Boss: {
@@ -386,7 +401,7 @@ namespace ui {
                     const auto middle = ScreenPos{(first.x + last.x) / 2.0f, (first.y + last.y) / 2.0f};
                     const auto& sprite = sprites.BossAt(boss.GetKind());
                     DrawCharacter(scene.animator, middle, boss, sprite, playerScreenX < middle.x,
-                                  TintAt(scene.effects, boss.GetPosition(), WHITE), bossBar, CountdownOf(boss));
+                                  WithOpacity(TintAt(scene.effects, boss.GetPosition(), WHITE), opacity), bossBar, CountdownOf(boss));
                     // Voiture étourdie contre le mur : étoiles au-dessus d'elle
                     if (boss.IsDazed()) {
                         const auto starsCenter = ScreenPos{middle.x, middle.y + footOffset - sprite.Height() - starsGap};
@@ -464,9 +479,10 @@ namespace ui {
                 const auto pos = core::GridPos{x, sum - x};
                 const auto center = GridToScreen(pos, origin);
                 const auto tile = grid.GetTile(pos).value_or(core::TileType::Empty);
-                // Case jamais vue : même décor, en silhouette sombre
+                // Case jamais vue : même décor, en silhouette sombre ; tout juste révélée : du sombre à sa couleur
                 const auto hidden = index.IsHidden(pos);
-                const auto tint = hidden ? fogTint : WHITE;
+                const auto progress = hidden ? 0.0f : index.RevealAt(pos);
+                const auto tint = Blend(fogTint, WHITE, progress);
                 switch (tile) {
                     case core::TileType::Floor:
                         if (pos == dungeon.playerStart) {
@@ -484,8 +500,8 @@ namespace ui {
                             sprites->sidewalk.DrawOnTile(center, tint);
                         } else {
                             // Immeuble, transparent s'il cache une entité ou la case visée
-                            sprites->BuildingAt(pos).DrawOnTile(center, hidden ? fogTint
-                                                                     : (index.HidesImportant(pos) ? seeThroughTint : WHITE));
+                            const auto building = index.HidesImportant(pos) ? seeThroughTint : WHITE;
+                            sprites->BuildingAt(pos).DrawOnTile(center, Blend(fogTint, building, progress));
                         }
                         break;
                     case core::TileType::Empty:
@@ -497,7 +513,7 @@ namespace ui {
                     DrawTileOverlays(center, index.LayersAt(pos), hidden);
                 }
                 if (const auto occupant = index.OccupantAt(pos)) {
-                    DrawOccupant(scene, *occupant, center, playerScreenX, *sprites, origin);
+                    DrawOccupant(scene, *occupant, center, playerScreenX, *sprites, origin, progress);
                 }
             }
         }

@@ -202,10 +202,6 @@ namespace core {
         return tiles;
     }
 
-    bool Game::IsRevealed(const GridPos pos) const noexcept {
-        return fog.IsRevealed(pos);
-    }
-
     const FogOfWar& Game::GetFog() const noexcept {
         return fog;
     }

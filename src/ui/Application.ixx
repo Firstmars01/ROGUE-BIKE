@@ -13,6 +13,7 @@ import core.entities;
 import core.bosses;
 import core.characters;
 import core.dungeonPreloader;
+import core.fog;
 import ui.window;
 import ui.renderer;
 import ui.effects;
@@ -127,6 +128,7 @@ export namespace ui {
         Renderer renderer;
         Effects effects;                                  // Créé après le renderer (a besoin de son origine)
         Animator animator;                                // Positions affichées des entités (après le renderer)
+        RevealFade reveal;                                // Fondu des cases révélées par le brouillard
         CameraFollow camera;                              // Point suivi par la caméra (rejoint le joueur en douceur)
         ScreenShake shake;                                // Secousse de l'écran (coups reçus, boss, explosions)
         HitStop hitStop;                                  // Arrêt à l'impact (la partie se fige un instant)

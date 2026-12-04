@@ -59,10 +59,11 @@ TEST_CASE("SceneIndex range les surcouches, les rues et les entites par case", "
     const auto none = std::vector<GridPos>{};
     const auto effects = Effects{ScreenPos{}, 1};
     const auto animator = Animator{ScreenPos{}};
+    const auto reveal = RevealFade{};
     // Joueur en (1,1) : salle et rayon de vision révélés (toutes les cases utilisées ci-dessous)
     const auto fog = FogSeenFrom(dungeon, GridPos{1, 1});
     const auto scene = SceneView{dungeon, fog, player, CharacterKind::Biker, enemies, civilians, boss,
-                                 reachable, none, none, none, GridPos{2, 2}, effects, animator};
+                                 reachable, none, none, none, GridPos{2, 2}, effects, animator, reveal};
     const auto index = SceneIndex{scene};
 
     SECTION("Surcouches") {
@@ -117,8 +118,9 @@ TEST_CASE("SceneIndex : rien n'est dessine sur une case cachee, sauf une frappe 
     const auto none = std::vector<GridPos>{};
     const auto effects = Effects{ScreenPos{}, 1};
     const auto animator = Animator{ScreenPos{}};
+    const auto reveal = RevealFade{};
     const auto scene = SceneView{dungeon, fog, player, CharacterKind::Biker, enemies, civilians, boss,
-                                 none, targets, none, danger, GridPos{7, 1}, effects, animator};
+                                 none, targets, none, danger, GridPos{7, 1}, effects, animator, reveal};
     const auto index = SceneIndex{scene};
 
     CHECK_FALSE(index.IsHidden(GridPos{1, 1}));
@@ -143,5 +145,27 @@ TEST_CASE("SceneIndex : rien n'est dessine sur une case cachee, sauf une frappe 
     CHECK(index.IsCorridor(GridPos{6, 1}));
     CHECK_FALSE(index.HidesCorridor(GridPos{7, 2}));
     CHECK(index.HidesCorridor(GridPos{4, 2}));   // devant la rue vue en (3,1)
+}
+
+TEST_CASE("SceneIndex : avancement du fondu des cases tout juste revelees", "[scene][fog]") {
+    const auto dungeon = MakeSceneDungeon();
+    const auto fog = FogSeenFrom(dungeon, GridPos{1, 1});
+    const auto player = Biker{GridPos{1, 1}};
+    const auto enemies = std::vector<std::unique_ptr<Enemy>>{};
+    const auto civilians = std::vector<Civilian>{};
+    const auto boss = std::unique_ptr<Boss>{};
+    const auto none = std::vector<GridPos>{};
+    const auto effects = Effects{ScreenPos{}, 1};
+    const auto animator = Animator{ScreenPos{}};
+    auto reveal = RevealFade{};
+    reveal.Start({GridPos{4, 1}, GridPos{9, 9}});   // (9,9) : hors de la carte, ignorée
+    reveal.Update(revealDuration / 2.0f);
+    const auto scene = SceneView{dungeon, fog, player, CharacterKind::Biker, enemies, civilians, boss,
+                                 none, none, none, none, std::nullopt, effects, animator, reveal};
+    const auto index = SceneIndex{scene};
+
+    CHECK(index.RevealAt(GridPos{4, 1}) == Catch::Approx(0.5f));
+    CHECK(index.RevealAt(GridPos{1, 1}) == 1.0f);    // révélée depuis longtemps
+    CHECK(index.RevealAt(GridPos{-1, 0}) == 1.0f);   // hors de la carte
 }
 

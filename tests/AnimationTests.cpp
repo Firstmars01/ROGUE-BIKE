@@ -241,3 +241,32 @@ TEST_CASE("Recul : attend l'arrivee du coup, ignore les cas invalides", "[animat
     CHECK(SamePoint(still.PositionOf(playerId, home), home));
     CHECK(SamePoint(still.PositionOf(EntityId{99}, home), home));
 }
+
+TEST_CASE("Fondu : du sombre a la couleur normale en revealDuration", "[animation][fog]") {
+    STATIC_REQUIRE(RevealProgress(Seconds{0.0f}) == 0.0f);
+    STATIC_REQUIRE(RevealProgress(Seconds{-1.0f}) == 0.0f);
+    STATIC_REQUIRE(RevealProgress(revealDuration / 2.0f) == 0.5f);
+    STATIC_REQUIRE(RevealProgress(revealDuration) == 1.0f);
+    STATIC_REQUIRE(RevealProgress(revealDuration * 3.0f) == 1.0f);
+}
+
+TEST_CASE("Fondu : les cases revelees apparaissent puis sont oubliees", "[animation][fog]") {
+    auto fade = RevealFade{};
+    CHECK(fade.GetRevealing().empty());
+    fade.Start({GridPos{1, 1}, GridPos{2, 1}});
+    REQUIRE(fade.GetRevealing().size() == 2);
+    CHECK(fade.GetRevealing()[0].age == Seconds{0.0f});
+
+    fade.Update(Seconds{-1.0f});                    // durée négative ignorée
+    CHECK(fade.GetRevealing()[0].age == Seconds{0.0f});
+    fade.Update(revealDuration / 2.0f);
+    CHECK(RevealProgress(fade.GetRevealing()[0].age) == Catch::Approx(0.5f));
+
+    fade.Update(revealDuration);                    // finis : oubliés (la liste ne grossit pas)
+    CHECK(fade.GetRevealing().empty());
+
+    fade.Start({GridPos{3, 3}});
+    fade.Clear();
+    CHECK(fade.GetRevealing().empty());
+}
+

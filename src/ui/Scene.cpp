@@ -15,8 +15,10 @@ namespace ui {
           important(Size(), false),
           corridor(Size(), false),
           hidden(Size(), false),
+          reveal(Size(), 1.0f),
           occupants(Size()) {
         MarkHidden(scene.fog);   // en premier : les autres tables en dépendent
+        MarkReveal(scene.reveal);
         MarkLayers(scene);
         MarkCorridors(scene.dungeon);
         MarkOccupants(scene);
@@ -39,6 +41,11 @@ namespace ui {
     bool SceneIndex::IsHidden(const core::GridPos pos) const {
         const auto index = IndexOf(pos);
         return index && hidden[*index];
+    }
+
+    float SceneIndex::RevealAt(const core::GridPos pos) const {
+        const auto index = IndexOf(pos);
+        return index ? reveal[*index] : 1.0f;
     }
 
     bool SceneIndex::IsRevealedCorridor(const core::GridPos pos) const {
@@ -97,6 +104,15 @@ namespace ui {
             for (auto x = 0; x < width; ++x) {
                 const auto pos = core::GridPos{x, y};
                 hidden[IndexInside(pos)] = !fog.IsRevealed(pos);
+            }
+        }
+    }
+
+    void SceneIndex::MarkReveal(const RevealFade& fade) {
+        // Une seule fois par case en fondu (et non pour chaque case de la carte)
+        for (const auto& entry : fade.GetRevealing()) {
+            if (const auto index = IndexOf(entry.tile)) {
+                reveal[*index] = RevealProgress(entry.age);
             }
         }
     }

@@ -41,6 +41,30 @@ namespace ui {
         return remaining < cameraSnapDistance ? target : next;
     }
 
+    void RevealFade::Start(const std::vector<core::GridPos>& tiles) {
+        for (const auto tile : tiles) {
+            revealing.push_back(RevealingTile{tile, core::Seconds{0.0f}});
+        }
+    }
+
+    void RevealFade::Update(const core::Seconds elapsed) {
+        if (elapsed <= core::Seconds{0.0f}) {
+            return;
+        }
+        for (auto& entry : revealing) {
+            entry.age += elapsed;
+        }
+        std::erase_if(revealing, [](const RevealingTile& entry) { return entry.age >= revealDuration; });
+    }
+
+    const std::vector<RevealingTile>& RevealFade::GetRevealing() const noexcept {
+        return revealing;
+    }
+
+    void RevealFade::Clear() noexcept {
+        revealing.clear();
+    }
+
     void CameraFollow::Follow(const ScreenPos target, const core::Seconds elapsed) {
         focus = focus ? FollowStep(*focus, target, elapsed) : target;
     }

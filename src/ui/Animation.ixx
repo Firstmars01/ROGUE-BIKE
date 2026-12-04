@@ -1,6 +1,7 @@
 // Module ui.animation (interface) : positions affichées des entités, qui rejoignent leur position réelle
 // en glissant, en sautant ou en fonçant au lieu de s'y téléporter, leur recul quand elles sont touchées,
-// leur posture (balancement et respiration au repos, inclinaison en mouvement) et la caméra qui suit le joueur en douceur. Logique pure, sans raylib :
+// leur posture (balancement et respiration au repos, inclinaison en mouvement), le fondu des cases révélées
+// par le brouillard de guerre et la caméra qui suit le joueur en douceur. Logique pure, sans raylib :
 // la partie (core) déplace les entités d'un coup, l'interface ne fait que les montrer en mouvement.
 // Implémentation : Animation.cpp
 module;
@@ -36,6 +37,7 @@ export namespace ui {
     inline constexpr int idlePhases{8};                       // Décalages possibles du repos (pas tous en même temps)
     inline constexpr float recoilDistance{3.0f};              // Recul d'une entité touchée (pixels)
     inline constexpr core::Seconds recoilDuration{0.12f};     // Durée du recul (retour compris)
+    inline constexpr core::Seconds revealDuration{0.3f};      // Fondu d'une case révélée (du sombre à sa couleur)
     inline constexpr core::Seconds cameraLag{0.05f};          // Retard de la caméra (à 98 % du chemin en 0,2 s)
     inline constexpr float cameraSnapDistance{0.05f};         // En dessous (pixels), la caméra arrive d'un coup
 
@@ -99,6 +101,39 @@ export namespace ui {
             motion.from.y + (motion.to.y - motion.from.y) * eased - lift
         };
     }
+
+    // Case en train d'apparaître après sa révélation (données seulement)
+    struct RevealingTile {
+        core::GridPos tile{};
+        core::Seconds age{};
+    };
+
+    // Renvoie l'avancement du fondu d'une case révélée depuis age : 0 (encore sombre) à 1 (couleur normale)
+    constexpr float RevealProgress(const core::Seconds age) noexcept {
+        if (age <= core::Seconds{0.0f}) {
+            return 0.0f;
+        }
+        return age >= revealDuration ? 1.0f : age / revealDuration;
+    }
+
+    // Fondus en cours des cases révélées par le brouillard de guerre
+    class RevealFade {
+    public:
+        // Commence le fondu de chaque case de tiles (cases nouvellement révélées : chacune une seule fois par étage)
+        void Start(const std::vector<core::GridPos>& tiles);
+
+        // Fait avancer les fondus de elapsed et oublie les finis (durée négative ignorée)
+        void Update(const core::Seconds elapsed);
+
+        // Renvoie les cases en train d'apparaître
+        const std::vector<RevealingTile>& GetRevealing() const noexcept;
+
+        // Oublie tous les fondus (nouvel étage)
+        void Clear() noexcept;
+
+    private:
+        std::vector<RevealingTile> revealing{};
+    };
 
     // Renvoie la posture au repos de l'entité id à l'instant clock : balancement de bobHeight pixels
     // et respiration de breathAmount, décalés selon id pour que les entités ne bougent pas toutes ensemble

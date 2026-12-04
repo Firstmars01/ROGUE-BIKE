@@ -13,6 +13,7 @@ import core.bosses;
 import core.characters;
 import core.skills;
 import core.dungeonGenerator;
+import core.fog;
 import core.game;
 
 using namespace core;
@@ -870,11 +871,11 @@ TEST_CASE("Les identifiants suivent les entites quand elles bougent ou que d'aut
 
 TEST_CASE("Brouillard : au depart, seule la zone du joueur est revelee", "[game][fog]") {
     auto game = Game{MakeArena(GridPos{1, 1}, {}), 1};
-    REQUIRE(game.IsRevealed(GridPos{1, 1}));
-    REQUIRE(game.IsRevealed(GridPos{3, 3}));          // toute la salle de départ
-    REQUIRE(game.IsRevealed(GridPos{4, 1}));          // rayon de vision
-    REQUIRE_FALSE(game.IsRevealed(GridPos{5, 1}));    // au-delà
-    REQUIRE_FALSE(game.IsRevealed(GridPos{19, 3}));   // sortie cachée
+    REQUIRE(game.GetFog().IsRevealed(GridPos{1, 1}));
+    REQUIRE(game.GetFog().IsRevealed(GridPos{3, 3}));          // toute la salle de départ
+    REQUIRE(game.GetFog().IsRevealed(GridPos{4, 1}));          // rayon de vision
+    REQUIRE_FALSE(game.GetFog().IsRevealed(GridPos{5, 1}));    // au-delà
+    REQUIRE_FALSE(game.GetFog().IsRevealed(GridPos{19, 3}));   // sortie cachée
 
     // L'interface reçoit la zone de départ une seule fois
     const auto first = game.TakeRevealedTiles();
@@ -896,8 +897,8 @@ TEST_CASE("Brouillard : un deplacement revele la rue en entier et signale les no
     auto game = Game{MakeArena(GridPos{1, 1}, {}), 1};
     game.TakeRevealedTiles();
     REQUIRE(game.TryMove(GridPos{4, 1}));
-    REQUIRE(game.IsRevealed(GridPos{7, 9}));          // bout lointain de la même rue
-    REQUIRE(game.IsRevealed(GridPos{1, 1}));          // la salle de départ reste révélée
+    REQUIRE(game.GetFog().IsRevealed(GridPos{7, 9}));          // bout lointain de la même rue
+    REQUIRE(game.GetFog().IsRevealed(GridPos{1, 1}));          // la salle de départ reste révélée
     const auto revealed = game.TakeRevealedTiles();
     REQUIRE(Contains(revealed, GridPos{7, 9}));
     REQUIRE_FALSE(Contains(revealed, GridPos{1, 1})); // déjà révélée : pas renvoyée
@@ -916,7 +917,7 @@ TEST_CASE("Brouillard : attaque refusee sur une case cachee, meme a portee et en
 TEST_CASE("Brouillard d'un vrai etage : sortie et boss caches au depart", "[game][fog]") {
     const auto seed = GENERATE(range(1u, 51u));
     const auto game = Game{DungeonGenerator{seed}.Generate(60, 45), seed};
-    REQUIRE(game.IsRevealed(game.GetDungeon().playerStart));
-    REQUIRE_FALSE(game.IsRevealed(game.GetDungeon().stairs));
-    REQUIRE_FALSE(game.IsRevealed(game.GetBoss()->GetPosition()));
+    REQUIRE(game.GetFog().IsRevealed(game.GetDungeon().playerStart));
+    REQUIRE_FALSE(game.GetFog().IsRevealed(game.GetDungeon().stairs));
+    REQUIRE_FALSE(game.GetFog().IsRevealed(game.GetBoss()->GetPosition()));
 }

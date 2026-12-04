@@ -33,6 +33,7 @@ export namespace ui {
         std::optional<core::GridPos> hoveredTile;           // Case praticable sous la souris
         const Effects& effects;                             // Effets des attaques en cours
         const Animator& animator;                           // Positions affichées des entités (mouvements)
+        const RevealFade& reveal;                           // Fondus des cases tout juste révélées
     };
 
     // Un immeuble (32 px) recouvre 2 rangées de cases derrière lui
@@ -90,6 +91,10 @@ export namespace ui {
         // Indique si pos est cachée par le brouillard (jamais vue ; false hors de la carte)
         bool IsHidden(const core::GridPos pos) const;
 
+        // Renvoie l'avancement du fondu de pos : 0 (tout juste révélée, encore sombre) à 1 (couleur normale ;
+        // aussi hors de la carte et pour une case révélée depuis longtemps)
+        float RevealAt(const core::GridPos pos) const;
+
         // Renvoie l'entité à dessiner sur pos, ou std::nullopt (précondition : pos dans la carte)
         std::optional<Occupant> OccupantAt(const core::GridPos pos) const;
 
@@ -122,6 +127,9 @@ export namespace ui {
         // Cases cachées : celles que fog n'a pas encore révélées
         void MarkHidden(const core::FogOfWar& fog);
 
+        // Avancement du fondu des cases en train d'apparaître
+        void MarkReveal(const RevealFade& fade);
+
         // Surcouches de la scène et case survolée
         void MarkLayers(const SceneView& scene);
 
@@ -146,6 +154,7 @@ export namespace ui {
         std::vector<bool> important{};
         std::vector<bool> corridor{};
         std::vector<bool> hidden{};
+        std::vector<float> reveal{};
         std::vector<std::optional<Occupant>> occupants{};
     };
 

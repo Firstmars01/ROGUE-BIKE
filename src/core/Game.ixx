@@ -176,10 +176,8 @@ export namespace core {
         // Renvoie les cases où le joueur peut se déplacer (zone propre à son personnage, cases révélées seulement)
         std::vector<GridPos> PlayerReachableTiles() const;
 
-        // Indique si pos a été révélée (brouillard de guerre : vue au moins une fois sur cet étage ; false hors de la carte)
-        bool IsRevealed(const GridPos pos) const noexcept;
-
-        // Renvoie le brouillard de guerre de l'étage (lecture seule, pour l'affichage)
+        // Renvoie le brouillard de guerre de l'étage (lecture seule) : GetFog().IsRevealed(pos) indique si pos
+        // a été vue au moins une fois sur cet étage
         const FogOfWar& GetFog() const noexcept;
 
         // Renvoie les cases que hostile frappe (zone autour de chacune de ses cases, murs respectés)
