@@ -14,6 +14,7 @@ import core.characters;
 import core.skills;
 import core.dungeonGenerator;
 import core.wanderWorker;
+import core.fog;
 
 export namespace core {
 
@@ -172,17 +173,21 @@ export namespace core {
         // Indique si le joueur est dans une salle où il reste des adversaires
         bool IsInCombat() const;
 
-        // Renvoie les cases où le joueur peut se déplacer (zone propre à son personnage)
+        // Renvoie les cases où le joueur peut se déplacer (zone propre à son personnage, cases révélées seulement)
         std::vector<GridPos> PlayerReachableTiles() const;
+
+        // Indique si pos a été révélée (brouillard de guerre : vue au moins une fois sur cet étage ; false hors de la carte)
+        bool IsRevealed(const GridPos pos) const noexcept;
 
         // Renvoie les cases que hostile frappe (zone autour de chacune de ses cases, murs respectés)
         std::vector<GridPos> StrikeArea(const Hostile& hostile) const;
 
-        // Renvoie les cases que le joueur peut viser avec l'attaque attackIndex (vide si index invalide)
+        // Renvoie les cases que le joueur peut viser avec l'attaque attackIndex (cases révélées seulement ;
+        // vide si index invalide)
         std::vector<GridPos> AttackTargets(const std::size_t attackIndex) const;
 
-        // Renvoie les cases touchées par l'attaque attackIndex visant target,
-        // ou une liste vide si la cible n'est pas valide (même règle que TryAttack)
+        // Renvoie les cases touchées par l'attaque attackIndex visant target, ou une liste vide si la cible
+        // n'est pas valide : hors de portée, hors de vue ou cachée par le brouillard (même règle que TryAttack)
         std::vector<GridPos> AttackArea(const std::size_t attackIndex, const GridPos target) const;
 
         // Renvoie les cases que des adversaires actifs frapperont dans moins de warning
@@ -203,6 +208,10 @@ export namespace core {
         // Renvoie les événements des boss survenus depuis le dernier appel et vide la liste
         // (à appeler à chaque image pour que la liste ne grossisse pas)
         std::vector<BossEvent> TakeBossEvents();
+
+        // Renvoie les cases révélées depuis le dernier appel (au premier appel : la zone de départ) et vide la liste
+        // (à appeler à chaque image pour que la liste ne grossisse pas)
+        std::vector<GridPos> TakeRevealedTiles();
 
         // Renvoie le choix de bonus en attente (état ChoosingUpgrade), ou std::nullopt
         const std::optional<UpgradeOffer>& GetUpgradeOffer() const noexcept;
@@ -303,7 +312,11 @@ export namespace core {
         // Retire les ennemis, les civils et le boss morts, et les compte dans les statistiques
         void RemoveDead();
 
+        // Révèle ce que voit le joueur depuis sa case et garde les cases nouvellement révélées pour l'interface
+        void RevealAroundPlayer();
+
         Dungeon dungeon;
+        FogOfWar fog;                                     // Brouillard de guerre de l'étage (après dungeon : construit depuis lui)
         std::unique_ptr<Player> player;                   // Personnage choisi (classe dérivée de Player)
         std::vector<std::unique_ptr<Enemy>> enemies;   // Seul propriétaire des ennemis
         std::unique_ptr<Boss> boss;                       // Boss de l'étage (vide une fois mort)
@@ -315,6 +328,7 @@ export namespace core {
         std::optional<UpgradeOffer> upgradeOffer;         // Choix de bonus en attente
         std::vector<SkillEvent> skillEvents;              // Événements de progression pas encore lus par l'interface
         std::vector<BossEvent> bossEvents;                // Événements des boss pas encore lus par l'interface
+        std::vector<GridPos> revealedTiles;               // Cases révélées pas encore lues par l'interface
         GameStats stats;
         std::vector<GridPos> pendingSteps;                // Cases des civils qui attendent une réponse du thread
         std::unique_ptr<WanderWorker> wanderWorker;       // Thread des pas des civils (unique_ptr : Game reste déplaçable)

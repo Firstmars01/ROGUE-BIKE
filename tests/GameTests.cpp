@@ -52,7 +52,9 @@ TEST_CASE("Les adversaires ne s'activent que quand le joueur entre dans leur sal
     REQUIRE_FALSE(game.GetEnemies()[0]->IsActive());
     REQUIRE(game.GetPlayer().GetHealth() == 100);
 
-    REQUIRE(game.TryMove(GridPos{5, 1}));   // couloir
+    // Brouillard : on avance de case révélée en case révélée
+    REQUIRE(game.TryMove(GridPos{4, 1}));   // couloir (à 3 cases : dans le rayon de vision), qui se révèle en entier
+    REQUIRE(game.TryMove(GridPos{7, 1}));   // bout du couloir
     REQUIRE(game.TryMove(GridPos{9, 1}));   // entrée dans la salle 1
     game.Update(Seconds{0.0f});
     REQUIRE(game.GetEnemies()[0]->IsActive());
@@ -128,9 +130,10 @@ TEST_CASE("Le klaxon touche tous les ennemis autour du joueur", "[game]") {
 }
 
 TEST_CASE("Un adversaire touche de loin s'active meme hors de la salle du joueur", "[game]") {
-    auto game = Game{MakeArena(GridPos{6, 2}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Fast}}), 1};
+    auto game = Game{MakeArena(GridPos{7, 2}, {EnemySpawn{GridPos{11, 2}, EnemyKind::Fast}}), 1};
 
-    REQUIRE(game.TryAttack(2, GridPos{11, 2}));   // cocktail, portée 5, depuis le couloir
+    // Cocktail depuis le couloir sur (10,2), case révélée (rayon de vision) : la croix touche le voyou en (11,2)
+    REQUIRE(game.TryAttack(2, GridPos{10, 2}));
     REQUIRE(game.GetEnemies()[0]->GetHealth() == 35);
     REQUIRE(game.GetEnemies()[0]->IsActive());
 }
@@ -861,4 +864,59 @@ TEST_CASE("Les identifiants suivent les entites quand elles bougent ou que d'aut
     REQUIRE(game.GetEnemies().size() == 1);
     REQUIRE(game.GetEnemies()[0]->GetId() == survivorId);
     REQUIRE(game.GetCivilians()[0].GetId() == civilianId);
+}
+
+// ----- Brouillard de guerre -----
+
+TEST_CASE("Brouillard : au depart, seule la zone du joueur est revelee", "[game][fog]") {
+    auto game = Game{MakeArena(GridPos{1, 1}, {}), 1};
+    REQUIRE(game.IsRevealed(GridPos{1, 1}));
+    REQUIRE(game.IsRevealed(GridPos{3, 3}));          // toute la salle de départ
+    REQUIRE(game.IsRevealed(GridPos{4, 1}));          // rayon de vision
+    REQUIRE_FALSE(game.IsRevealed(GridPos{5, 1}));    // au-delà
+    REQUIRE_FALSE(game.IsRevealed(GridPos{19, 3}));   // sortie cachée
+
+    // L'interface reçoit la zone de départ une seule fois
+    const auto first = game.TakeRevealedTiles();
+    REQUIRE(Contains(first, GridPos{1, 1}));
+    REQUIRE(game.TakeRevealedTiles().empty());
+}
+
+TEST_CASE("Brouillard : deplacement refuse vers une case cachee, meme a portee", "[game][fog]") {
+    auto game = Game{MakeArena(GridPos{1, 1}, {}), 1};
+    // (5,1) est à 4 pas (portée du motard) mais pas encore vue
+    const auto reachable = game.PlayerReachableTiles();
+    REQUIRE_FALSE(Contains(reachable, GridPos{5, 1}));
+    REQUIRE(Contains(reachable, GridPos{4, 1}));
+    REQUIRE_FALSE(game.TryMove(GridPos{5, 1}));
+    REQUIRE(game.GetPlayer().GetPosition() == GridPos{1, 1});
+}
+
+TEST_CASE("Brouillard : un deplacement revele la rue en entier et signale les nouvelles cases", "[game][fog]") {
+    auto game = Game{MakeArena(GridPos{1, 1}, {}), 1};
+    game.TakeRevealedTiles();
+    REQUIRE(game.TryMove(GridPos{4, 1}));
+    REQUIRE(game.IsRevealed(GridPos{7, 9}));          // bout lointain de la même rue
+    REQUIRE(game.IsRevealed(GridPos{1, 1}));          // la salle de départ reste révélée
+    const auto revealed = game.TakeRevealedTiles();
+    REQUIRE(Contains(revealed, GridPos{7, 9}));
+    REQUIRE_FALSE(Contains(revealed, GridPos{1, 1})); // déjà révélée : pas renvoyée
+}
+
+TEST_CASE("Brouillard : attaque refusee sur une case cachee, meme a portee et en vue", "[game][fog]") {
+    // Membre de gang : bouteille de portée 4 ; (5,1) est à 4 cases en ligne droite, mais cachée
+    auto game = Game{MakeArena(GridPos{1, 1}, {}), 1, CharacterKind::GangMember};
+    REQUIRE_FALSE(Contains(game.AttackTargets(1), GridPos{5, 1}));
+    REQUIRE(Contains(game.AttackTargets(1), GridPos{4, 1}));
+    REQUIRE(game.AttackArea(1, GridPos{5, 1}).empty());
+    REQUIRE_FALSE(game.TryAttack(1, GridPos{5, 1}));
+    REQUIRE(game.TakeStrikeEvents().empty());
+}
+
+TEST_CASE("Brouillard d'un vrai etage : sortie et boss caches au depart", "[game][fog]") {
+    const auto seed = GENERATE(range(1u, 51u));
+    const auto game = Game{DungeonGenerator{seed}.Generate(60, 45), seed};
+    REQUIRE(game.IsRevealed(game.GetDungeon().playerStart));
+    REQUIRE_FALSE(game.IsRevealed(game.GetDungeon().stairs));
+    REQUIRE_FALSE(game.IsRevealed(game.GetBoss()->GetPosition()));
 }

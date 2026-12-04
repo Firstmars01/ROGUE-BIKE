@@ -38,6 +38,7 @@ namespace core {
     Game::Game(Dungeon dungeon, const std::uint32_t seed, const CharacterKind character, const int level,
                const GameStats& carriedStats, const Player::Skills& carriedSkills, const BossKind bossKind)
         : dungeon{std::move(dungeon)},
+          fog{this->dungeon},
           player{MakePlayer(character, this->dungeon.playerStart)},
           boss{MakeBoss(bossKind, this->dungeon.bossPosition, level)},
           level{std::max(level, 1)},
@@ -61,6 +62,9 @@ namespace core {
             civilian.AssignId(NextId());
         }
         boss->AssignId(NextId());
+
+        // Brouillard : seul ce que voit le joueur à son arrivée est révélé
+        RevealAroundPlayer();
 
         // Progression reprise de l'étage précédent (un choix resté en attente est proposé tout de suite)
         player->SetSkills(carriedSkills);
@@ -93,8 +97,13 @@ namespace core {
     }
 
     bool Game::TryMove(const GridPos target) {
-        return state == GameState::Playing
-               && player->TryMoveTo(dungeon.grid, target, PlayerObstacles(), IsInCombat());
+        // Jamais vers une case cachée par le brouillard (même règle que PlayerReachableTiles)
+        if (state != GameState::Playing || !fog.IsRevealed(target)
+            || !player->TryMoveTo(dungeon.grid, target, PlayerObstacles(), IsInCombat())) {
+            return false;
+        }
+        RevealAroundPlayer();
+        return true;
     }
 
     bool Game::TryAttack(const std::size_t attackIndex, const GridPos target) {
@@ -188,7 +197,17 @@ namespace core {
     }
 
     std::vector<GridPos> Game::PlayerReachableTiles() const {
-        return player->MoveTiles(dungeon.grid, PlayerObstacles());
+        auto tiles = player->MoveTiles(dungeon.grid, PlayerObstacles());
+        std::erase_if(tiles, [this](const GridPos tile) { return !fog.IsRevealed(tile); });
+        return tiles;
+    }
+
+    bool Game::IsRevealed(const GridPos pos) const noexcept {
+        return fog.IsRevealed(pos);
+    }
+
+    void Game::RevealAroundPlayer() {
+        std::ranges::copy(fog.RevealAround(dungeon, player->GetPosition()), std::back_inserter(revealedTiles));
     }
 
     std::vector<GridPos> Game::StrikeArea(const Hostile& hostile) const {
@@ -218,7 +237,7 @@ namespace core {
         for (auto dy = -attack->range; dy <= attack->range; ++dy) {
             for (auto dx = -attack->range; dx <= attack->range; ++dx) {
                 const auto target = GridPos{origin.x + dx, origin.y + dy};
-                if (IsInRange(dungeon.grid, *attack, origin, target)) {
+                if (fog.IsRevealed(target) && IsInRange(dungeon.grid, *attack, origin, target)) {
                     targets.push_back(target);
                 }
             }
@@ -228,7 +247,8 @@ namespace core {
 
     std::vector<GridPos> Game::AttackArea(const std::size_t attackIndex, const GridPos target) const {
         const auto attack = player->GetEffectiveAttack(attackIndex);
-        if (!attack || !IsInRange(dungeon.grid, *attack, player->GetPosition(), target)) {
+        // Cible cachée par le brouillard : refusée (la zone, elle, peut déborder dans le brouillard)
+        if (!attack || !fog.IsRevealed(target) || !IsInRange(dungeon.grid, *attack, player->GetPosition(), target)) {
             return {};
         }
         return AffectedTiles(dungeon.grid, *attack, target);
@@ -433,6 +453,10 @@ namespace core {
 
     std::vector<BossEvent> Game::TakeBossEvents() {
         return std::exchange(bossEvents, {});
+    }
+
+    std::vector<GridPos> Game::TakeRevealedTiles() {
+        return std::exchange(revealedTiles, {});
     }
 
     void Game::UpdateHostile(Hostile& hostile, const Seconds elapsed) {
